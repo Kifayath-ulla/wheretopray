@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { repo, citySlug, findCity } from "@/lib/data";
+import { cityMapHref } from "@/lib/exploreCity";
 import { PLACE_TYPES } from "@/lib/types";
 
 export const revalidate = 60;
@@ -34,7 +35,7 @@ export default async function City({ params }: Props) {
       <p className="text-xs text-gray-500"><Link href="/directory" className="underline">Directory</Link> / {c.state}</p>
       <h1 className="page-title">Mosques, dargahs and prayer rooms in {c.city}</h1>
       <p className="mt-2 text-gray-600">{places.length} places listed. {PLACE_TYPES.map((t) => [t, places.filter((p) => p.type === t.value).length] as const).filter(([, n]) => n).map(([t, n]) => `${n} ${t.label.toLowerCase()}`).join(", ")}.</p>
-      <p className="mt-1 text-sm"><Link href={`/?city=${citySlug(c.city)}`} className="font-medium text-accent-text hover:underline">Open the map</Link> - missing a place? <Link href="/submit" className="font-medium text-accent-text hover:underline">Add it</Link>.</p>
+      <p className="mt-1 text-sm"><Link href={cityMapHref(c.city)} className="font-medium text-accent-text hover:underline">Open the map</Link> - missing a place? <Link href="/submit" className="font-medium text-accent-text hover:underline">Add it</Link>.</p>
       {areas.map(([a, ps]) => (
         <section key={a} className="mt-6">
           <h2 className="font-semibold">{a} <span className="text-sm text-gray-500">({ps.length})</span></h2>
