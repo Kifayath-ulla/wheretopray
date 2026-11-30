@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 import { confirmedPin, type QuickAddPin } from "@/lib/quickAddPin";
-import { EMPTY_ADDRESS, clearAddressDetails, quickAddAddress } from "@/lib/quickAddAddress";
+import { EMPTY_ADDRESS, clearAddressDetails, mergeAddressLookup, quickAddAddress } from "@/lib/quickAddAddress";
 import PinPicker, { defaultPinCenter } from "@/components/PinPicker";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -55,14 +55,18 @@ export default function QuickAdd() {
         city: a.city || a.town || a.county || a.state_district || "",
         state: a.state || "",
       };
-      if (Object.values(next).some(Boolean)) setAutomaticAddress(next);
+      setAutomaticAddress((previous) => mergeAddressLookup(previous, next));
     } catch { /* address stays editable */ }
     finally { if (request === locationRequest.current) setPinLookupPending(false); }
   }
 
-  function locate(userInitiated = false) {
-    const request = ++locationRequest.current;
+  function invalidateLocationRequest() {
     clearTimeout(pinLookupTimer.current);
+    return ++locationRequest.current;
+  }
+
+  function locate(userInitiated = false) {
+    const request = invalidateLocationRequest();
     setPinLookupPending(false);
     if (!navigator.geolocation) {
       setGeoMsg("Your browser has no location.");
@@ -98,10 +102,7 @@ export default function QuickAdd() {
     setPin({ ...defaultPinCenter(), source: "seed" });
     renderTs();
     locate();
-    return () => {
-      clearTimeout(pinLookupTimer.current);
-      locationRequest.current++;
-    };
+    return () => { invalidateLocationRequest(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const coordinates = confirmedPin(pin);
@@ -183,8 +184,7 @@ export default function QuickAdd() {
           onChange={(v) => {
             if (v.lat !== pin.lat || v.lng !== pin.lng || pin.source === "seed") {
               attempt.current = undefined;
-              const request = ++locationRequest.current;
-              clearTimeout(pinLookupTimer.current);
+              const request = invalidateLocationRequest();
               setAutomaticAddress(clearAddressDetails);
               setPinLookupPending(true);
               pinLookupTimer.current = setTimeout(() => { void reverse(v.lat, v.lng, request); }, 1000);
