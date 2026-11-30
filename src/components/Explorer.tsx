@@ -18,6 +18,7 @@ import JamaatTimingPicker from "./JamaatTimingPicker";
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-surface-2" /> });
 const RADII = [1, 2, 5, 10] as const;
 const MAX_LOADED = 6000;
+const MOBILE_BATCH_SIZE = 80;
 const ROW_H = 72;
 
 type Loc = { lat: number; lng: number; label: string; acc?: number; approx?: boolean; t?: number };
@@ -196,12 +197,6 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     </div>
   );
 
-  const listCards = (
-    <ul className="space-y-3">
-      {filtered.slice(0, 80).map((p) => <PlaceCard key={p.id} p={p} />)}
-    </ul>
-  );
-
   const locationSummary = me && (
     <div className="flex items-center justify-between gap-2 rounded-2xl bg-accent-soft px-3 py-2.5 text-sm">
       <span className="min-w-0 truncate">Near <b>{me.label}</b></span>
@@ -291,7 +286,10 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               )}
             </div>
             {me && filtered.length === 0 && <p className="rounded-2xl bg-surface p-5 text-center text-base text-ink-2">Nothing within {radius} km. Try a bigger radius.</p>}
-            {listCards}
+            <MobilePlaceResults
+              key={JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]])}
+              items={filtered}
+            />
             <GoogleLookup bbox={view} q={q} />
             <p className="pt-2 text-center text-sm">
               {city === "Bengaluru" && (
@@ -388,6 +386,49 @@ function NearestJamaatCard({ jamaat, radius, places }: { jamaat: ReturnType<type
       </p>
       <JamaatTimingPicker places={places} />
     </section>
+  );
+}
+
+function MobilePlaceResults({ items }: { items: (Place & { _d?: number })[] }) {
+  const [limit, setLimit] = useState(MOBILE_BATCH_SIZE);
+  const list = useRef<HTMLUListElement>(null);
+  const firstNewIndex = useRef<number>(null);
+  const shown = Math.min(limit, items.length);
+
+  useEffect(() => {
+    const index = firstNewIndex.current;
+    if (index === null) return;
+    firstNewIndex.current = null;
+    const link = list.current?.children[index]?.querySelector("a");
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: "center" });
+  }, [limit]);
+
+  return (
+    <>
+      <ul ref={list} className="space-y-3">
+        {items.slice(0, shown).map((p) => <PlaceCard key={p.id} p={p} />)}
+      </ul>
+      {items.length > MOBILE_BATCH_SIZE && (
+        <div className="space-y-2 text-center">
+          <p className="text-sm text-ink-2" role="status">
+            Showing {shown.toLocaleString("en-IN")} of {items.length.toLocaleString("en-IN")} places
+          </p>
+          {shown < items.length && (
+            <button
+              type="button"
+              className="btn btn-secondary min-h-12 w-full text-base"
+              onClick={() => {
+                firstNewIndex.current = shown;
+                setLimit(shown + MOBILE_BATCH_SIZE);
+              }}
+            >
+              Load more places
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
