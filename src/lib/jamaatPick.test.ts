@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { pickNextJamaat } from "./jamaatPick";
+import type { Place } from "./types";
+
+const masjid: Place & { _d: number } = {
+  id: "test-masjid",
+  slug: "test-masjid",
+  name: "Test Masjid",
+  type: "mosque",
+  lat: 12.973,
+  lng: 77.5946,
+  city: "Bengaluru",
+  state: "Karnataka",
+  country: "IN",
+  source: "test",
+  source_id: "test-masjid",
+  last_verified: "2026-11-30",
+  status: "verified",
+  _d: 0.15,
+  iqama_times: { dhuhr: "11:57", asr: "12:40" },
+};
+
+const noon = new Date("2026-11-30T12:00:00+05:30");
+
+test("a recently ended jamaat does not hide a later jamaat at the same masjid", () => {
+  const { pick, withTimes } = pickNextJamaat([masjid], noon);
+  assert.equal(pick?.slot.mins, 12 * 60 + 40);
+  assert.equal(withTimes, 1);
+});
+
+test("the later jamaat is still picked more than five minutes after the ended one", () => {
+  const { pick } = pickNextJamaat([masjid], new Date("2026-11-30T12:03:00+05:30"));
+  assert.equal(pick?.slot.mins, 12 * 60 + 40);
+});
+
+test("an upcoming jamaat that cannot be reached does not hide a later one", () => {
+  const { pick } = pickNextJamaat([{ ...masjid, iqama_times: { dhuhr: "12:01", asr: "12:40" } }], noon);
+  assert.equal(pick?.slot.key, "asr");
+});
+
+test("on Friday Jumu'ah remains preferred when both slots are reachable at the same masjid", () => {
+  const { pick, friday } = pickNextJamaat(
+    [{ ...masjid, jumuah_time: "13:00" }],
+    new Date("2026-11-27T12:00:00+05:30"),
+  );
+  assert.equal(friday, true);
+  assert.equal(pick?.slot.kind, "jumuah");
+});
+
+test("a masjid with only expired or unreachable jamaats still counts as having times", () => {
+  const { pick, withTimes } = pickNextJamaat(
+    [{ ...masjid, iqama_times: { dhuhr: "11:57", asr: "12:01" } }],
+    noon,
+  );
+  assert.equal(pick, null);
+  assert.equal(withTimes, 1);
+});
+
+test("unusable or missing schedules do not count as having times", () => {
+  const { pick, withTimes } = pickNextJamaat(
+    [{ ...masjid, iqama_times: { dhuhr: "unknown" } }, { ...masjid, iqama_times: null }],
+    noon,
+  );
+  assert.equal(pick, null);
+  assert.equal(withTimes, 0);
+});
