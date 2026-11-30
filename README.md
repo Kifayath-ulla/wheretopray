@@ -15,6 +15,16 @@ npm run lint && npm run typecheck && npm run build
 
 Copy `.env.example` to `.env.local` and set `ADMIN_TOKEN` (used by `/admin`).
 
+To run the desktop Near me browser regression, start `npm run dev -- --port 3010`, then run:
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node scripts/desktop-near-me-test.mjs
+```
+
+Set `SCREENSHOT_DIR` to save the denied-location and pincode states, or `BASE_URL` to use another dev server.
+
 ## Pages
 - `/` map (MapLibre + OSM tiles) with searchable list, type/area/facility filters, Near me
 - `/place/[slug]` place details, Aladhan prayer times, directions, report a fix

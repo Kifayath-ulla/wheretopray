@@ -192,6 +192,35 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     </ul>
   );
 
+  const locationSummary = me && (
+    <div className="flex items-center justify-between gap-2 rounded-2xl bg-accent-soft px-3 py-2.5 text-sm">
+      <span className="min-w-0 truncate">Near <b>{me.label}</b></span>
+      <div className="flex shrink-0 gap-2">
+        <button type="button" onClick={nearMe} className="min-h-11 font-semibold text-accent-text">Update</button>
+        <button type="button" onClick={() => setLoc(null)} className="min-h-11 font-semibold text-accent-text">Clear</button>
+      </div>
+    </div>
+  );
+  const locationControls = (
+    <>
+      {(showManual || (!me && manual)) && (
+        <form onSubmit={searchManual} className="flex gap-2">
+          <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Area, city or pincode" className="h-12 min-w-0 flex-1 px-3 text-base" aria-label="Area or pincode" />
+          <button type="submit" className="btn btn-secondary h-12 px-5 text-base">Go</button>
+        </form>
+      )}
+      {locMsg && <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-sm text-amber-700 dark:text-amber-300" role="status">{locMsg}</p>}
+      {me && (
+        <div className="segmented w-full" role="group" aria-label="Search radius">
+          {RADII.map((r) => (
+            <button key={r} type="button" aria-pressed={radius === r} onClick={() => setRadius(r)} className="min-h-11 flex-1 text-sm">{r} km</button>
+          ))}
+        </div>
+      )}
+    </>
+  );
+  const jamaatCard = me && jamaat && <NearestJamaatCard jamaat={jamaat} radius={radius} />;
+
   return (
     <>
       {/* Mobile list-first Explore (mockup). Single scroll; sticky search / location. */}
@@ -209,15 +238,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               <button type="button" onClick={nearMe} className="btn btn-primary h-14 w-full text-base">
                 <IconPin className="h-5 w-5" /> Use my location
               </button>
-            ) : (
-              <div className="flex items-center justify-between gap-2 rounded-2xl bg-accent-soft px-3 py-2.5 text-sm">
-                <span className="min-w-0 truncate">Near <b>{me.label}</b></span>
-                <div className="flex shrink-0 gap-2">
-                  <button type="button" onClick={nearMe} className="min-h-11 font-semibold text-accent-text">Update</button>
-                  <button type="button" onClick={() => setLoc(null)} className="min-h-11 font-semibold text-accent-text">Clear</button>
-                </div>
-              </div>
-            )}
+            ) : locationSummary}
             <label className="relative block">
               <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><IconSearch className="h-5 w-5" /></span>
               <input
@@ -229,26 +250,11 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
                 aria-label="Search mosques, areas or pincode"
               />
             </label>
-            {(showManual || (!me && manual)) && (
-              <form onSubmit={searchManual} className="flex gap-2">
-                <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Area, city or pincode" className="h-12 flex-1 px-3 text-base" aria-label="Area or pincode" />
-                <button type="submit" className="btn btn-secondary h-12 px-5 text-base">Go</button>
-              </form>
-            )}
-            {locMsg && <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-sm text-amber-700 dark:text-amber-300" role="status">{locMsg}</p>}
-            {me && (
-              <div className="segmented w-full" role="group" aria-label="Search radius">
-                {RADII.map((r) => (
-                  <button key={r} type="button" aria-pressed={radius === r} onClick={() => setRadius(r)} className="min-h-11 flex-1 text-sm">{r} km</button>
-                ))}
-              </div>
-            )}
+            {locationControls}
           </div>
 
           <div className="space-y-4 px-4 pb-10 pt-4">
-            {me && jamaat && (
-              <NearestJamaatCard jamaat={jamaat} radius={radius} />
-            )}
+            {jamaatCard}
 
             <div className="flex items-center justify-between gap-2">
               <h2 className="text-lg font-semibold tracking-tight">{me ? "Nearest to you" : `Places in ${city}`}</h2>
@@ -311,18 +317,17 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><IconSearch className="h-5 w-5" /></span>
                 <input value={q} onChange={(e) => setQ(e.target.value)} onFocus={() => setSnap("full")} onKeyDown={(e) => { if (e.key === "Enter" && filtered[0]) { e.preventDefault(); select(filtered[0].slug); } }} enterKeyHint="search" placeholder="Search mosques, areas" className="h-12 w-full pl-11 pr-3 text-base" aria-label="Search mosques, areas" />
               </label>
-              <button type="button" onClick={nearMe} className="btn btn-primary h-12 min-w-[7.25rem] shrink-0 px-4 text-base"><IconLocate className="h-5 w-5" />Near me</button>
+              {!me && <button type="button" onClick={() => { setSnap("full"); void nearMe(); }} className="btn btn-primary h-12 min-w-[7.25rem] shrink-0 px-4 text-base"><IconLocate className="h-5 w-5" />Near me</button>}
             </div>
-            {me && (
-              <div className="flex items-center justify-between gap-2 text-sm">
-                <span className="truncate">Near <b>{me.label}</b></span>
-                <Link href="/qibla" className="font-semibold text-accent-text">Qibla {qiblaBearing(me.lat, me.lng).toFixed(0)}°</Link>
-              </div>
-            )}
+            {locationSummary}
+            {locationControls}
             <div className="hidden md:block">{filtersPanel}</div>
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between gap-2">
               <p className="eyebrow">{filtered.length.toLocaleString("en-IN")} places{me ? ` within ${radius} km` : ""}</p>
-              <Link href="/about" className="grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-sm font-semibold text-ink-2" aria-label="About and data credits">i</Link>
+              <div className="flex shrink-0 items-center gap-3">
+                {me && <Link href="/qibla" className="text-sm font-semibold text-accent-text">Qibla {qiblaBearing(me.lat, me.lng).toFixed(0)}°</Link>}
+                <Link href="/about" className="grid h-12 w-12 place-items-center rounded-full bg-surface-2 text-sm font-semibold text-ink-2" aria-label="About and data credits">i</Link>
+              </div>
             </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col">
@@ -331,7 +336,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
                 <Selected p={selected} onClose={() => setSelSlug(null)} />
               </div>
             )}
-            <VirtualList items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug} footer={<GoogleLookup bbox={view} q={q} />} />
+            <VirtualList items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug} header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />} />
           </div>
         </BottomSheet>
       </div>
@@ -459,25 +464,31 @@ const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: 
   );
 });
 
-function VirtualList({ items, me, radius, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
+function VirtualList({ items, me, radius, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [top, setTop] = useState(0);
+  const headerRef = useRef<HTMLDivElement>(null);
+  const [scrollTop, setScrollTop] = useState(0);
+  const [headerHeight, setHeaderHeight] = useState(0);
   const [h, setH] = useState(600);
   useEffect(() => {
     const el = ref.current; if (!el) return;
+    const headerEl = headerRef.current;
     let raf = 0;
-    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setTop(el.scrollTop); }); };
-    const ro = new ResizeObserver(() => setH(el.clientHeight));
+    const onScroll = () => { if (!raf) raf = requestAnimationFrame(() => { raf = 0; setScrollTop(el.scrollTop); }); };
+    const ro = new ResizeObserver(() => { setH(el.clientHeight); setHeaderHeight(headerEl?.offsetHeight ?? 0); });
     ro.observe(el); setH(el.clientHeight);
+    if (headerEl) ro.observe(headerEl);
     el.addEventListener("scroll", onScroll, { passive: true });
     return () => { el.removeEventListener("scroll", onScroll); ro.disconnect(); cancelAnimationFrame(raf); };
   }, []);
-  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; setTop(0); }, [items]);
+  useEffect(() => { if (ref.current) ref.current.scrollTop = 0; setScrollTop(0); }, [items]);
+  const top = Math.max(0, scrollTop - headerHeight);
   const start = Math.max(0, Math.floor(top / ROW_H) - 6);
   const end = Math.min(items.length, Math.ceil((top + h) / ROW_H) + 6);
   const slice = items.slice(start, end);
   return (
     <div ref={ref} className="sheet-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-4" data-testid="results" aria-label="Places near you">
+      <div ref={headerRef}>{header && <div className="px-2 py-3">{header}</div>}</div>
       <ul style={{ height: items.length * ROW_H, position: "relative" }} aria-label="Places">
         {slice.map((p, i) => (
           <Row key={p.id} p={p} onSelect={onSelect} active={p.slug === selSlug} top={(start + i) * ROW_H} />
