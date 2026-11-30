@@ -1,4 +1,5 @@
 import { chromium, devices } from 'playwright';
+import assert from 'node:assert/strict';
 import { createRequire } from 'module';
 import fs from 'fs';
 import path from 'path';
@@ -25,8 +26,100 @@ async function setTheme(page, theme) {
   }, theme);
 }
 
+async function checkPincode(browser) {
+  const context = await browser.newContext({
+    viewport: { width: 390, height: 844 },
+    isMobile: true,
+    hasTouch: true,
+    userAgent: devices['iPhone 12'].userAgent,
+  });
+  try {
+    const page = await context.newPage();
+    const lookups = [];
+    await page.route('https://nominatim.openstreetmap.org/search?**', async (route) => {
+      const params = new URL(route.request().url()).searchParams;
+      const term = params.get('postalcode') ?? params.get('q');
+      lookups.push(term);
+      await route.fulfill({ json: [{
+        lat: '12.9797037',
+        lon: '77.5946950',
+        display_name: term === '560001' ? '560001, Sampangirama Nagar, Bengaluru' : 'Sampangirama Nagar, Bengaluru',
+      }] });
+    });
+    const ready = page.waitForResponse('**/api/google?check=1');
+    await page.goto(BASE, { waitUntil: 'domcontentloaded' });
+    await ready;
+    const search = page.getByPlaceholder('Or search an area or pincode');
+    await search.fill('560001');
+    await search.press('Enter');
+    const count = page.getByText(/^[\d,]+ places(?: within \d+ km)?$/).filter({ visible: true });
+    await page.getByText(/Near 560001, Sampangirama Nagar/).filter({ visible: true }).waitFor({ timeout: 5000 }).catch(async () => {
+      assert.fail(`560001 was not resolved to a location; mobile list shows "${await count.textContent()}".`);
+    });
+    const nearby = page.getByText(/^[1-9][\d,]* places within 2 km$/).filter({ visible: true });
+    await nearby.waitFor();
+    console.log(`Mobile pincode 560001: ${await count.textContent()}`);
+
+    async function applyNameFilter(term = 'nonexistent name') {
+      await page.getByRole('button', { name: 'Map', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill(term);
+      await page.getByRole('button', { name: 'List', exact: true }).click();
+    }
+
+    await applyNameFilter();
+    await count.filter({ hasText: /^0 places within 2 km$/ }).waitFor();
+    await search.fill('Sampangirama Nagar');
+    await page.getByRole('button', { name: 'Search', exact: true }).click();
+    await page.getByText('Near Sampangirama Nagar, Bengaluru', { exact: true }).filter({ visible: true }).waitFor();
+    await nearby.waitFor();
+    assert.deepEqual(lookups, ['560001', 'Sampangirama Nagar']);
+    console.log(`Mobile area search after name filter: ${await count.textContent()}`);
+
+    await applyNameFilter();
+    const nameFilter = page.getByText('Name: nonexistent name', { exact: true });
+    await nameFilter.waitFor({ timeout: 5000 }).catch(async () => {
+      assert.fail(`Mobile List shows "${await count.textContent()}" without identifying the Map name filter.`);
+    });
+    await page.getByRole('button', { name: 'Clear name filter', exact: true }).click();
+    await nameFilter.waitFor({ state: 'hidden' });
+    await nearby.waitFor();
+
+    await applyNameFilter();
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+    await nameFilter.waitFor({ state: 'hidden' });
+    await nearby.waitFor();
+    console.log(`Mobile List clears the Map name filter: ${await count.textContent()}`);
+
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const place = page.locator('.sheet-scroll').first().locator('a[href^="/place/"]').first();
+    const placeName = (await place.innerText()).split('\n')[0].trim();
+    await applyNameFilter(placeName);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await nearby.waitFor();
+    for (const target of [
+      page.getByRole('button', { name: /^Filters/ }),
+      page.getByRole('button', { name: 'Map', exact: true }),
+      page.getByRole('button', { name: 'Clear name filter', exact: true }),
+      place,
+    ]) {
+      await target.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await target.click({ trial: true, timeout: 3000 });
+    }
+    console.log(`Mobile landscape (667x375) reaches the controls and results with a name filter: ${await count.textContent()}`);
+  } finally {
+    await context.close();
+  }
+}
+
 async function run() {
-  const browser = await chromium.launch({ headless: true });
+  const browser = await chromium.launch({ headless: true, executablePath: process.env.CHROME_EXECUTABLE });
+  try {
+    await checkPincode(browser);
+  } catch (error) {
+    await browser.close();
+    throw error;
+  }
   for (const vp of viewports) {
     for (const theme of themes) {
       const context = await browser.newContext({
@@ -47,7 +140,7 @@ async function run() {
         await page.waitForTimeout(600);
 
         const locate = page.getByRole('button', { name: /Use my location/i });
-        const search = page.getByLabel(/Search mosques, areas or pincode/i);
+        const search = page.getByLabel('Search an area or pincode');
         if (!(await locate.isVisible())) note.issues.push('Use my location not visible');
         if (!(await search.isVisible())) note.issues.push('search not visible');
 
