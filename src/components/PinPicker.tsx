@@ -90,6 +90,10 @@ export default function PinPicker({
     };
     m.on("dragstart", () => { setDragging(true); setLift(!reduceMotion()); });
     m.on("dragend", () => { setDragging(false); setLift(false); emit(); });
+    m.on("moveend", ({ originalEvent }) => {
+      if (originalEvent instanceof KeyboardEvent && !originalEvent.shiftKey &&
+          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(originalEvent.key)) emit();
+    });
     m.on("click", (e) => {
       m.stop();
       m.once("moveend", emit);
