@@ -5,5 +5,6 @@ export function quickAddAddress(
   edited: Partial<typeof EMPTY_ADDRESS>,
   pinMoved: boolean,
 ) {
-  return { ...(pinMoved ? EMPTY_ADDRESS : automatic), ...edited };
+  const address = pinMoved ? { ...automatic, address: "", area: "" } : automatic;
+  return { ...address, ...edited };
 }

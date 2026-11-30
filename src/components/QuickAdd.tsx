@@ -15,6 +15,7 @@ export default function QuickAdd() {
   const tsId = useRef<string | undefined>(undefined);
   const tsToken = useRef("");
   const locationRequest = useRef(0);
+  const cityInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ key: string; payload: Record<string, string> } | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
@@ -95,21 +96,28 @@ export default function QuickAdd() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!coordinates || !pin || busy) return;
+    const fallbackCity = editedAddress.city === undefined && !addr.city &&
+      pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78;
+    const city = fallbackCity ? "Bengaluru" : addr.city.trim();
+    if (city.length < 2) {
+      const details = cityInput.current?.closest("details");
+      if (details) details.open = true;
+      cityInput.current?.focus();
+      setErr("Please enter the city.");
+      return;
+    }
     if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     setErr(""); setBusy(true);
     const noteBits = ["Quick add"];
     if (geo) noteBits.push(`GPS accuracy ${geo.acc} m`);
     if (pin.source === "manual") noteBits.push("pin adjusted by user");
     const payload: Record<string, string> = {
-      name, type, ...addr, ...coordinates, country: "IN", website: hp,
+      name, type, ...addr, city, state: fallbackCity ? "Karnataka" : addr.state, ...coordinates, country: "IN", website: hp,
       women_section: women ? "yes" : "", jumuah_time: jumuah,
       notes: noteBits.join("; "),
       access: visit.access, access_notes: visit.access_notes, opening_hours: visit.opening_hours,
       authorized: visit.authorized ? "yes" : "",
     };
-    if (!payload.city && pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78) {
-      payload.city = "Bengaluru"; payload.state = "Karnataka";
-    }
     try {
       const submitted = attempt.current ??= { key: crypto.randomUUID(), payload };
       const r = await fetch("/api/submissions", {
@@ -209,7 +217,7 @@ export default function QuickAdd() {
         <div className="mt-2 space-y-2">
           <input value={addr.address} onChange={(e) => setEditedAddress({ ...editedAddress, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
           <input value={addr.area} onChange={(e) => setEditedAddress({ ...editedAddress, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
-          <input value={addr.city} onChange={(e) => setEditedAddress({ ...editedAddress, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
+          <input ref={cityInput} value={addr.city} onChange={(e) => setEditedAddress({ ...editedAddress, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
         </div>
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
