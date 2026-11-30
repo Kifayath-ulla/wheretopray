@@ -55,6 +55,11 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
     if (TS_KEY && !tsToken.current) { setState("error"); setErr("Please complete the captcha."); return; }
     setState("sending");
     const payload = Object.fromEntries(new FormData(e.currentTarget).entries());
+    if (kind === "fix" && prefill) {
+      for (const field of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="time"][name]')) {
+        if (field.value === field.defaultValue) delete payload[field.name];
+      }
+    }
     delete (payload as Record<string, unknown>)["cf-turnstile-response"];
     const res = await fetch("/api/submissions", {
       method: "POST", headers: { "content-type": "application/json" },

@@ -54,6 +54,21 @@ export const PLACES_TTL = 60;
 
 const DATA = path.join(process.cwd(), "data");
 const QUEUE = path.join(DATA, "queue", "submissions.json");
+const DAILY_PRAYERS = ["fajr", "zuhr", "asr", "maghrib", "isha"] as const;
+
+function mergeSubmittedJamaat(payload: Submission["payload"], existing?: Place["iqama_times"]): Place["iqama_times"] {
+  const times: Record<string, string> = {};
+  for (const prayer of DAILY_PRAYERS) {
+    const time = payload[`jamaat_${prayer}`];
+    if (typeof time === "string" && /^([01]?[0-9]|2[0-3]):[0-5][0-9]$/.test(time.trim())) {
+      times[prayer] = time.trim().padStart(5, "0");
+    }
+  }
+  if (!Object.keys(times).length) return existing;
+  const merged = { ...existing, ...times };
+  if (times.zuhr) { delete merged.dhuhr; delete merged.Zuhr; }
+  return merged;
+}
 
 class JsonRepository implements PlaceRepository {
   private base: Place[] | null = null;
@@ -73,19 +88,22 @@ class JsonRepository implements PlaceRepository {
         if (slugs.has(slug)) slug = `${slug}-${s.id.slice(0, 6)}`;
         slugs.add(slug);
         const type = (PLACE_TYPES.some((t) => t.value === pl.type) ? pl.type : "mosque") as PlaceType;
-        places.push({
+        const place: Place = {
           id: `user-${s.id}`, slug, name: pl.name, type, lat, lng, address: pl.address || null, area: pl.area || null,
           city: "Bengaluru", state: "Karnataka", country: "IN",
           women_section: pl.women_section === "yes" ? true : null, wudu: pl.wudu === "yes" ? true : null,
           parking: pl.parking === "yes" ? true : null, wheelchair: null, phone: null, website: null,
-          jumuah_time: pl.jumuah_time || null, iqama_times: null, source: "user", source_id: s.id, sources: ["user"],
+          jumuah_time: pl.jumuah_time || null, iqama_times: mergeSubmittedJamaat(s.payload) ?? null, source: "user", source_id: s.id, sources: ["user"],
           source_ids: { user: [s.id] }, last_verified: s.created_at, status: "verified",
-        });
+        };
+        places.push(place);
+        byId.set(place.id, place);
       } else if (s.kind === "fix" && s.place_id) {
         const p = byId.get(s.place_id);
         if (!p) continue;
         if (pl.issue === "Permanently closed") { const i = places.indexOf(p); if (i >= 0) places.splice(i, 1); continue; }
         for (const k of ["name", "address", "jumuah_time", "phone", "website"] as const) if (pl[k]) (p as unknown as Record<string, unknown>)[k] = pl[k];
+        p.iqama_times = mergeSubmittedJamaat(s.payload, p.iqama_times);
         const lat = parseFloat(pl.lat), lng = parseFloat(pl.lng);
         if (isFinite(lat) && isFinite(lng)) { p.lat = lat; p.lng = lng; }
         p.last_verified = s.created_at;
@@ -160,9 +178,15 @@ class JsonRepository implements PlaceRepository {
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!isAdmin(token)) return "unauthorized" as const;
     const q = await this.readQueue();
-    const s = q.find((x) => x.id === id);
+    const index = q.findIndex((x) => x.id === id);
+    const s = q[index];
     if (!s) return null;
     s.status = status;
+    if (status === "approved" && s.kind === "fix") {
+      // Approved corrections replay in queue order; the latest approval goes last.
+      q.splice(index, 1);
+      q.push(s);
+    }
     await this.writeQueue(q);
     return s;
   }
