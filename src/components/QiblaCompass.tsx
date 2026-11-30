@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { KAABA, compassPoint, qiblaBearing } from "@/lib/qibla";
 import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
@@ -172,11 +173,17 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
             {sensor === "none" && (<><p>No live compass on this device. Turn the phone until N matches north, then face the Kaaba.</p><button type="button" onClick={retry} className="btn btn-secondary h-11 w-full text-base">Try again</button></>)}
             {sensor === "idle" && <p>Starting compass...</p>}
           </div>
-          <button type="button" onClick={locate} className="btn btn-primary h-14 w-full text-base">Use my location</button>
-          <form onSubmit={search} className="flex gap-2">
-            <input value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Or enter area, city or pincode" placeholder="Or enter area, city or pincode" className="h-12 min-w-0 flex-1 px-4 text-base" />
-            <button className="btn btn-secondary h-12">Set</button>
-          </form>
+          {initial ? (
+            <Link href="/qibla" className="btn btn-secondary h-12 w-full text-base">Use a different location</Link>
+          ) : (
+            <>
+              <button type="button" onClick={locate} className="btn btn-primary h-14 w-full text-base">Use my location</button>
+              <form onSubmit={search} className="flex gap-2">
+                <input value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Or enter area, city or pincode" placeholder="Or enter area, city or pincode" className="h-12 min-w-0 flex-1 px-4 text-base" />
+                <button className="btn btn-secondary h-12">Set</button>
+              </form>
+            </>
+          )}
           {sensor === "on" && <p className="text-center text-xs text-ink-3">Keep away from metal. If it looks off, move the phone in a figure 8.</p>}
         </>
       )}

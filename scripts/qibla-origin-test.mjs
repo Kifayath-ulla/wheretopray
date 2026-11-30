@@ -51,6 +51,21 @@ for (const [link, options] of [
   });
 }
 
+test("switching from a place uses the standalone compass URL", async () => {
+  await withPage(stale, async (page) => {
+    await page.goto(base + "/qibla?place=abdul-gafoor-masjid");
+    await bearing(page).waitFor();
+    const switchLocation = page.getByRole("link", { name: "Use a different location" });
+    assert.equal(await switchLocation.count(), 1, "the place URL must not show a different origin");
+    await switchLocation.click();
+    await page.getByRole("status").filter({ hasText: /saved location is out of date/i }).waitFor();
+    assert.equal(new URL(page.url()).search, "");
+    assert.equal(await bearing(page).count(), 0);
+    await page.goBack();
+    assert.match(await bearing(page).innerText(), /From Abdul Gafoor Masjid, Bengaluru/);
+  });
+});
+
 for (const [description, cache] of [
   ["expired GPS", stale],
   ["legacy GPS without a timestamp", { lat: delhi.lat, lng: delhi.lng, label: "your location" }],
