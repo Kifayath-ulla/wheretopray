@@ -75,7 +75,7 @@ try {
   const mobile = await sandbox({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
   const page = await explore(mobile, 'Use my location');
   const location = await page.evaluate(() => sessionStorage.getItem('wtp-loc'));
-  const cta = page.getByText('Add or confirm timing', { exact: true });
+  const cta = page.getByText('Add or confirm timing', { exact: true }).filter({ visible: true });
   await cta.scrollIntoViewIfNeeded();
   await screenshot(page, 'mobile-cta');
   const href = await cta.getAttribute('href');
@@ -86,7 +86,7 @@ try {
     assert.fail('Add or confirm timing opened /add instead of showing nearby existing places');
   }
 
-  const select = page.getByLabel('Choose a nearby place', { exact: true });
+  const select = page.getByLabel('Choose a nearby place', { exact: true }).filter({ visible: true });
   const nearbyQuery = new URL('/api/places?lat=12.97&lng=77.59&radius_km=10', base);
   const nearby = await (await mobile.request.get(nearbyQuery.href)).json();
   const options = await select.locator('option:not([value=""])').evaluateAll((els) => els.map((el) => el.value));
@@ -95,7 +95,7 @@ try {
   assert(picked, 'Expected the chosen place to exist in the nearby results');
   await select.selectOption(picked.slug);
   await screenshot(page, 'mobile-chooser');
-  await page.getByRole('link', { name: 'Open timing form' }).click();
+  await page.getByRole('link', { name: 'Open timing form' }).filter({ visible: true }).click();
   await page.waitForURL(`**/place/${picked.slug}#jamaat-timings`);
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), picked.name);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('wtp-loc')), location);
