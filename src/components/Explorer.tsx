@@ -29,7 +29,7 @@ function telHref(phone?: string | null) {
   return `tel:${phone.replace(/[^\d+]/g, "")}`;
 }
 
-export default function Explorer({ places: initial, center }: { places: Place[]; center: [number, number] }) {
+export default function Explorer({ places: initial, center, city, openMap }: { places: Place[]; center: [number, number]; city: string; openMap: boolean }) {
   const [places, setPlaces] = useState<Place[]>(initial);
   const loaded = useRef(new Map(initial.map((p) => [p.id, p])));
   const merge = useCallback((more: Place[]) => {
@@ -65,7 +65,7 @@ export default function Explorer({ places: initial, center }: { places: Place[];
   const [manual, setManual] = useState("");
   const [showManual, setShowManual] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
-  const [mobileMap, setMobileMap] = useState(false);
+  const [mobileMap, setMobileMap] = useState(openMap);
   const [now, setNow] = useState(() => new Date());
 
   useEffect(() => {
@@ -74,7 +74,9 @@ export default function Explorer({ places: initial, center }: { places: Place[];
     return () => document.documentElement.classList.remove("app-lock");
   }, []);
   useEffect(() => {
-    try { const s = sessionStorage.getItem("wtp-loc"); if (s) { const l = JSON.parse(s) as Loc; if (l.acc == null || (l.t && Date.now() - l.t < 5 * 60000)) setLoc(l); } } catch {}
+    if (!openMap) {
+      try { const s = sessionStorage.getItem("wtp-loc"); if (s) { const l = JSON.parse(s) as Loc; if (l.acc == null || (l.t && Date.now() - l.t < 5 * 60000)) setLoc(l); } } catch {}
+    }
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -198,7 +200,7 @@ export default function Explorer({ places: initial, center }: { places: Place[];
           <div className="space-y-4 px-4 pb-8 pt-5">
             <header className="space-y-2">
               <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight">Find a place to pray, near you</h1>
-              <p className="text-base text-ink-2">{cityCount.toLocaleString("en-IN")} mosques, dargahs, musallas and prayer rooms across Bengaluru.</p>
+              <p className="text-base text-ink-2">{cityCount.toLocaleString("en-IN")} mosques, dargahs, musallas and prayer rooms across {city}.</p>
             </header>
           </div>
 
@@ -249,7 +251,7 @@ export default function Explorer({ places: initial, center }: { places: Place[];
             )}
 
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold tracking-tight">{me ? "Nearest to you" : "Places in Bengaluru"}</h2>
+              <h2 className="text-lg font-semibold tracking-tight">{me ? "Nearest to you" : `Places in ${city}`}</h2>
               <div className="flex items-center gap-2">
                 <button
                   type="button"
