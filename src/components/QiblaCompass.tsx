@@ -1,9 +1,10 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import { KAABA, compassPoint, qiblaBearing } from "@/lib/qibla";
-import { distanceKm } from "@/lib/geo";
+import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
 
 type Loc = { lat: number; lng: number; label: string };
+type CachedLoc = Loc & { acc?: number; approx?: boolean; t?: number };
 type OrientEvt = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
 
 /** Live qibla compass. With a sensor the needle points at the Kaaba; without one it shows the static bearing from true north. */
@@ -17,11 +18,24 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
 
   useEffect(() => {
     if (initial) return;
-    let cached = false;
-    try { const s = sessionStorage.getItem("wtp-loc"); if (s) { setLoc(JSON.parse(s)); cached = true; } } catch {}
+    try {
+      const stored = sessionStorage.getItem("wtp-loc");
+      const cached = stored ? JSON.parse(stored) as CachedLoc | null : null;
+      if (cached && Number.isFinite(cached.lat) && Math.abs(cached.lat) <= 90 &&
+          Number.isFinite(cached.lng) && Math.abs(cached.lng) <= 180 && typeof cached.label === "string") {
+        // Older Qibla fixes only recorded a label; Explore's manually chosen locations have no fix metadata.
+        const isFix = "acc" in cached || "t" in cached || cached.approx === true ||
+          cached.label === "your location" || cached.label.startsWith("approx. ");
+        const age = typeof cached.t === "number" ? Date.now() - cached.t : Infinity;
+        if (!isFix || (age >= 0 && age < LOCATION_FIX_MAX_AGE_MS)) {
+          setLoc(cached);
+          return;
+        }
+        setMsg("Your saved location is out of date. Use your location again or search below.");
+      }
+    } catch {}
     // Location already allowed: locate straight away instead of asking for another tap.
-    if (!cached) navigator.permissions?.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") locate(); }).catch(() => {});
-     
+    navigator.permissions?.query({ name: "geolocation" }).then((st) => { if (st.state === "granted") locate(); }).catch(() => {});
   }, [initial]);
 
   useEffect(() => {
@@ -72,9 +86,9 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
     if (!("geolocation" in navigator)) return setMsg("Location is not available. Enter your area or pincode.");
     setMsg("Finding you...");
     navigator.geolocation.getCurrentPosition(
-      (p) => { const l = { lat: p.coords.latitude, lng: p.coords.longitude, label: "your location" }; setLoc(l); setMsg(""); try { sessionStorage.setItem("wtp-loc", JSON.stringify(l)); } catch {} },
-      async (e) => { try { const r = await fetch("https://ipwho.is/"); const j = await r.json(); if (j.success && j.latitude) { const l = { lat: j.latitude, lng: j.longitude, label: `approx. ${j.city || "your area"}` }; setLoc(l); setMsg("Exact location is blocked, so I used your approximate location. Allow location in your browser for a precise direction."); try { sessionStorage.setItem("wtp-loc", JSON.stringify(l)); } catch {} return; } } catch {} setMsg(e.code === e.PERMISSION_DENIED ? "Location permission denied. Enter your area, city or pincode below." : "Could not get your location. Enter your area, city or pincode below."); },
-      { enableHighAccuracy: true, timeout: 12000 },
+      (p) => { const l = { lat: p.coords.latitude, lng: p.coords.longitude, label: "your location", acc: Math.round(p.coords.accuracy), t: p.timestamp }; setLoc(l); setMsg(""); try { sessionStorage.setItem("wtp-loc", JSON.stringify(l)); } catch {} },
+      async (e) => { try { const r = await fetch("https://ipwho.is/"); const j = await r.json(); if (j.success && j.latitude) { const l = { lat: j.latitude, lng: j.longitude, label: `approx. ${j.city || "your area"}`, approx: true, t: Date.now() }; setLoc(l); setMsg("Exact location is blocked, so I used your approximate location. Allow location in your browser for a precise direction."); try { sessionStorage.setItem("wtp-loc", JSON.stringify(l)); } catch {} return; } } catch {} setMsg(e.code === e.PERMISSION_DENIED ? "Location permission denied. Enter your area, city or pincode below." : "Could not get your location. Enter your area, city or pincode below."); },
+      { enableHighAccuracy: true, timeout: 12000, maximumAge: 0 },
     );
   }
   async function search(e: React.FormEvent) {
@@ -150,6 +164,7 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
 
       {!compact && (
         <>
+          {msg && <p className="text-center text-sm text-ink-2" role="status">{msg}</p>}
           <div className="space-y-2 text-center text-[15px] text-ink-2" data-testid="sensor-help">
             {sensor === "on" && !aligned && <p>Hold the phone flat. Turn until the Kaaba is under the top marker.</p>}
             {sensor === "needs-permission" && (<><p>Tap Enable live compass so the dial follows your phone.</p><button type="button" onClick={enableIOS} className="btn btn-tinted h-12 w-full text-base">Enable live compass</button></>)}
@@ -162,7 +177,6 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
             <input value={manual} onChange={(e) => setManual(e.target.value)} aria-label="Or enter area, city or pincode" placeholder="Or enter area, city or pincode" className="h-12 min-w-0 flex-1 px-4 text-base" />
             <button className="btn btn-secondary h-12">Set</button>
           </form>
-          {msg && <p className="text-center text-sm text-ink-2" role="status">{msg}</p>}
           {sensor === "on" && <p className="text-center text-xs text-ink-3">Keep away from metal. If it looks off, move the phone in a figure 8.</p>}
         </>
       )}

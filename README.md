@@ -25,6 +25,9 @@ node scripts/desktop-near-me-test.mjs
 
 Set `SCREENSHOT_DIR` to save the denied-location and pincode states, or `BASE_URL` to use another dev server.
 
+With the local app running, install Chromium with `npx playwright install chromium` and run
+`npm run test:qibla`. Set `BASE_URL` for a non-default local port or `CHROMIUM_PATH` to use an existing Chromium.
+
 ## Pages
 - `/` map (MapLibre + OSM tiles) with searchable list, type/area/facility filters, Near me
 - `/place/[slug]` place details, Aladhan prayer times, directions, report a fix

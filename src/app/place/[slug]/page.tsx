@@ -38,6 +38,7 @@ export default async function PlacePage({ params }: Props) {
   const p = await repo.getPlace((await params).slug);
   if (!p) notFound();
   const qb = qiblaBearing(p.lat, p.lng);
+  const qiblaHref = { pathname: "/qibla", query: { place: p.slug } };
   const srcIds = p.source_ids ?? { [p.source]: [p.source_id] };
   const kaabaKm = Math.round(distanceKm(p.lat, p.lng, KAABA.lat, KAABA.lng));
   const color = TYPE_COLOR[p.type];
@@ -65,7 +66,7 @@ export default async function PlacePage({ params }: Props) {
           </div>
           <div className={`grid gap-3 ${p.phone && /^[+\d][\d\s()-]{4,20}$/.test(p.phone) ? "grid-cols-3" : "grid-cols-2"}`}>
             <a className="btn btn-primary py-3.5 text-base" href={ml.googleDir} target="_blank" rel="noreferrer"><IconDirections /> Directions</a>
-            <Link className="btn btn-tinted py-3.5 text-base" href="/qibla"><IconCompass className="h-5 w-5" /> Qibla {qb.toFixed(0)}°</Link>
+            <Link className="btn btn-tinted py-3.5 text-base" href={qiblaHref}><IconCompass className="h-5 w-5" /> Qibla {qb.toFixed(0)}°</Link>
             {p.phone && /^[+\d][\d\s()-]{4,20}$/.test(p.phone) && (
               <a className="btn btn-secondary py-3.5 text-base" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>Call</a>
             )}
@@ -113,7 +114,7 @@ export default async function PlacePage({ params }: Props) {
           <div className="text-2xl font-semibold tracking-tight">{qb.toFixed(1)}° <span className="text-base font-normal text-ink-2">{compassPoint(qb)}</span></div>
           <div className="text-ink-2">Clockwise from true north. Kaaba is {kaabaKm.toLocaleString()} km away.</div>
           {p.type === "prayer_room" && <div className="text-ink-2">Face the arrow when the top of the dial points north.</div>}
-          <Link href="/qibla" className="mt-1 inline-block font-medium text-accent-text">Open live compass</Link>
+          <Link href={qiblaHref} className="mt-1 inline-block font-medium text-accent-text">Open live compass</Link>
         </div>
       </section>
 
