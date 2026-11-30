@@ -64,6 +64,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
   const [locMsg, setLocMsg] = useState("");
   const [manual, setManual] = useState("");
   const [showManual, setShowManual] = useState(false);
+  const [searching, setSearching] = useState(false);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [mobileMap, setMobileMap] = useState(openMap);
   const [now, setNow] = useState(() => new Date());
@@ -140,16 +141,21 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
   async function searchManual(e: React.FormEvent) {
     e.preventDefault();
     const term = manual.trim();
-    if (!term) return;
+    if (!term || searching) return;
+    setSearching(true);
     setLocMsg("Searching...");
     try {
       const qs = /^\d{6}$/.test(term) ? `postalcode=${term}&country=India` : `q=${encodeURIComponent(term)}&countrycodes=in`;
       const res = await fetch(`https://nominatim.openstreetmap.org/search?format=json&limit=1&${qs}`, { headers: { "Accept-Language": "en" } });
+      if (!res.ok) throw new Error("Location lookup failed");
       const [hit] = (await res.json()) as { lat: string; lon: string; display_name: string }[];
       if (!hit) return setLocMsg(`No match for "${term}". Try a nearby area name or 6-digit pincode.`);
+      setQ("");
+      setSelSlug(null);
       setLoc({ lat: +hit.lat, lng: +hit.lon, label: hit.display_name.split(",").slice(0, 2).join(",") });
       setLocMsg("");
     } catch { setLocMsg("Search failed. Check your connection and try again."); }
+    finally { setSearching(false); }
   }
 
   const [snap, setSnap] = useState<"peek" | "half" | "full">("half");
@@ -202,16 +208,19 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
       <span className="min-w-0 truncate">Near <b>{me.label}</b></span>
       <div className="flex shrink-0 gap-2">
         <button type="button" onClick={nearMe} className="min-h-11 font-semibold text-accent-text">Update</button>
-        <button type="button" onClick={() => setLoc(null)} className="min-h-11 font-semibold text-accent-text">Clear</button>
+        <button type="button" onClick={() => { setLoc(null); setManual(""); }} className="min-h-11 font-semibold text-accent-text">Clear</button>
       </div>
     </div>
   );
-  const locationControls = (
+  const locationControls = (mobileList = false) => (
     <>
-      {(showManual || (!me && manual)) && (
+      {(mobileList || showManual || (!me && manual)) && (
         <form onSubmit={searchManual} className="flex gap-2">
-          <input value={manual} onChange={(e) => setManual(e.target.value)} placeholder="Area, city or pincode" className="h-12 min-w-0 flex-1 px-3 text-base" aria-label="Area or pincode" />
-          <button type="submit" className="btn btn-secondary h-12 px-5 text-base">Go</button>
+          <label className="relative min-w-0 flex-1">
+            {mobileList && <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><IconSearch className="h-5 w-5" /></span>}
+            <input value={manual} onChange={(e) => setManual(e.target.value)} enterKeyHint="search" placeholder={mobileList ? "Or search an area or pincode" : "Area, city or pincode"} className={mobileList ? "h-14 w-full pl-11 pr-3 text-base" : "h-12 w-full px-3 text-base"} aria-label={mobileList ? "Search an area or pincode" : "Area or pincode"} />
+          </label>
+          <button type="submit" disabled={searching} className={mobileList ? "btn btn-secondary h-14 shrink-0 px-4 text-base" : "btn btn-secondary h-12 px-5 text-base"}>{mobileList ? "Search" : "Go"}</button>
         </form>
       )}
       {locMsg && <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-sm text-amber-700 dark:text-amber-300" role="status">{locMsg}</p>}
@@ -244,18 +253,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
                 <IconPin className="h-5 w-5" /> Use my location
               </button>
             ) : locationSummary}
-            <label className="relative block">
-              <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><IconSearch className="h-5 w-5" /></span>
-              <input
-                value={q}
-                onChange={(e) => setQ(e.target.value)}
-                onFocus={() => setShowManual(true)}
-                placeholder="Or search an area or pincode"
-                className="h-14 w-full pl-11 pr-3 text-base"
-                aria-label="Search mosques, areas or pincode"
-              />
-            </label>
-            {locationControls}
+            {locationControls(true)}
           </div>
 
           <div className="space-y-4 px-4 pb-10 pt-4">
@@ -302,7 +300,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
       </div>
 
       {/* Mobile map mode + desktop map/panel. */}
-      <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] overflow-hidden overscroll-none ${mobileMap ? "" : "hidden md:block"}`}>
+      <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] overflow-hidden overscroll-none ${mobileMap ? "" : "max-md:invisible max-md:[&_*]:invisible!"}`}>
         {mobileMap && (
           <button
             type="button"
@@ -325,7 +323,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               {!me && <button type="button" onClick={() => { setSnap("full"); void nearMe(); }} className="btn btn-primary h-12 min-w-[7.25rem] shrink-0 px-4 text-base"><IconLocate className="h-5 w-5" />Near me</button>}
             </div>
             {locationSummary}
-            {locationControls}
+            {locationControls()}
             <div className="hidden md:block">{filtersPanel}</div>
             <div className="flex items-center justify-between gap-2">
               <p className="eyebrow">{filtered.length.toLocaleString("en-IN")} places{me ? ` within ${radius} km` : ""}</p>
