@@ -319,7 +319,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
         <div className="absolute inset-0">
           <PlaceMap places={filtered} center={center} me={me ? [me.lat, me.lng] : null} meAcc={me?.acc} radiusKm={me ? radius : undefined} onMoveEnd={onMoveEnd} selected={selected} onSelect={select} />
         </div>
-        <BottomSheet snap={snap} onSnap={setSnap}>
+        <BottomSheet snap={snap} onSnap={setSnap} roomForSelection={!!selected}>
           <div data-sheet-chrome className="shrink-0 space-y-2.5 border-b border-hairline px-4 pb-2.5 pt-0.5 md:max-h-[max(60%,calc(100%_-_16rem))] md:space-y-3 md:overflow-y-auto md:overscroll-y-contain md:pt-4">
             <div className="flex gap-2">
               <label className="relative min-w-0 flex-1">
@@ -339,14 +339,11 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               </div>
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col">
-            {selected && (
-              <div className="shrink-0 border-b border-hairline px-4 py-3">
-                <Selected p={selected} onClose={() => setSelSlug(null)} />
-              </div>
-            )}
-            <VirtualList items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug} header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />} />
-          </div>
+          <VirtualList
+            items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug}
+            selectedCard={selected && <Selected p={selected} onClose={() => setSelSlug(null)} />}
+            header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />}
+          />
         </BottomSheet>
       </div>
     </>
@@ -470,7 +467,7 @@ const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: 
   );
 });
 
-function VirtualList({ items, me, radius, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
+function VirtualList({ items, me, radius, selectedCard, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; selectedCard: React.ReactNode; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -494,7 +491,10 @@ function VirtualList({ items, me, radius, header, footer, onSelect, selSlug }: {
   const slice = items.slice(start, end);
   return (
     <div ref={ref} className="sheet-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-4" data-testid="results" aria-label="Places near you">
-      <div ref={headerRef}>{header && <div className="px-2 py-3">{header}</div>}</div>
+      <div ref={headerRef}>
+        {selectedCard && <div className="border-b border-hairline px-2 py-3">{selectedCard}</div>}
+        {header && <div className="px-2 py-3">{header}</div>}
+      </div>
       <ul style={{ height: items.length * ROW_H, position: "relative" }} aria-label="Places">
         {slice.map((p, i) => (
           <Row key={p.id} p={p} onSelect={onSelect} active={p.slug === selSlug} top={(start + i) * ROW_H} />

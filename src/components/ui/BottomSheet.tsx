@@ -6,7 +6,7 @@ type Snap = "peek" | "half" | "full";
 // One bottom sheet with a drag handle and three snap points. Moves with transform only.
 // Peek height tracks the sticky chrome (search / Near me) so those controls stay reachable
 // without scrolling the list back to the top.
-export default function BottomSheet({ snap, onSnap, children }: { snap: Snap; onSnap: (s: Snap) => void; children: React.ReactNode }) {
+export default function BottomSheet({ snap, onSnap, roomForSelection, children }: { snap: Snap; onSnap: (s: Snap) => void; roomForSelection: boolean; children: React.ReactNode }) {
   const el = useRef<HTMLElement>(null);
   const handle = useRef<HTMLDivElement>(null);
   const [H, setH] = useState(0);
@@ -37,7 +37,7 @@ export default function BottomSheet({ snap, onSnap, children }: { snap: Snap; on
   }, []);
 
   const full = 8;
-  const half = Math.round(H * 0.52);
+  const half = Math.round(H * (roomForSelection ? 0.46 : 0.52));
   const peek = Math.max(0, H - peekH);
   const offsets: Record<Snap, number> = { full, half, peek };
   const off = drag ?? (H ? offsets[snap] : 0);
