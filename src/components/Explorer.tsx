@@ -4,7 +4,7 @@ import Link from "next/link";
 import { memo, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import BottomSheet from "./ui/BottomSheet";
 import { PLACE_TYPES, type Place, type PlaceType } from "@/lib/types";
-import { distanceKm } from "@/lib/geo";
+import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
 import { qiblaBearing } from "@/lib/qibla";
 import { pickNextJamaat, fmtClock } from "@/lib/jamaatPick";
 const GoogleLookup = dynamic(() => import("./GoogleLookup"), { ssr: false });
@@ -76,7 +76,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
   }, []);
   useEffect(() => {
     if (!openMap) {
-      try { const s = sessionStorage.getItem("wtp-loc"); if (s) { const l = JSON.parse(s) as Loc; if (l.acc == null || (l.t && Date.now() - l.t < 5 * 60000)) setLoc(l); } } catch {}
+      try { const s = sessionStorage.getItem("wtp-loc"); if (s) { const l = JSON.parse(s) as Loc; if (l.acc == null || (l.t && Date.now() - l.t < LOCATION_FIX_MAX_AGE_MS)) setLoc(l); } } catch {}
     }
     const id = setInterval(() => setNow(new Date()), 60_000);
     return () => clearInterval(id);

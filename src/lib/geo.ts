@@ -1,3 +1,5 @@
+export const LOCATION_FIX_MAX_AGE_MS = 5 * 60_000;
+
 export function distanceKm(aLat: number, aLng: number, bLat: number, bLng: number) {
   const R = 6371, toR = Math.PI / 180;
   const dLat = (bLat - aLat) * toR, dLng = (bLng - aLng) * toR;

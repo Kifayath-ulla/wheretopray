@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
-    "test": "tsx --test src/lib/*.test.ts",
+    "test:qibla": "node --test scripts/qibla-origin-test.mjs",
     "import:osm": "tsx scripts/import-osm.ts",
     "typecheck": "tsc --noEmit",
     "test": "tsx --test src/lib/*.test.ts scripts/*-test.mts",
@@ -31,6 +31,7 @@
     "@types/react-dom": "^19",
     "eslint": "^9",
     "eslint-config-next": "15.5.28",
+    "playwright": "^1.65.1",
     "tailwindcss": "^4",
     "tsx": "^4.23.15",
     "typescript": "^5"
