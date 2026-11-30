@@ -163,7 +163,8 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
   const selected = useMemo(() => (selSlug ? places.find((p) => p.slug === selSlug) ?? null : null), [selSlug, places]);
   const select = useCallback((slug: string) => { setSelSlug(slug); setSnap("half"); (document.activeElement as HTMLElement | null)?.blur?.(); }, []);
   const FAC = [["women", "Women's area"], ["wudu", "Wudu"], ["parking", "Parking"], ["wheelchair", "Wheelchair"]] as const;
-  const activeFacCount = FAC.filter(([k]) => fac[k]).length + (area ? 1 : 0) + types.length;
+  const nameFilter = q.trim();
+  const activeFilterCount = FAC.filter(([k]) => fac[k]).length + (area ? 1 : 0) + types.length + (nameFilter ? 1 : 0);
   const cityCount = initial.length;
 
   const filtersPanel = (
@@ -189,8 +190,8 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
           <button key={k} type="button" aria-pressed={fac[k]} onClick={() => setFac({ ...fac, [k]: !fac[k] })} className="chip min-h-12 px-4 text-sm">{label}</button>
         ))}
       </div>
-      {activeFacCount > 0 && (
-        <button type="button" className="min-h-11 text-sm font-semibold text-accent-text" onClick={() => { setFac({ women: false, wudu: false, parking: false, wheelchair: false }); setArea(""); setTypes([]); }}>
+      {activeFilterCount > 0 && (
+        <button type="button" className="min-h-11 text-sm font-semibold text-accent-text" onClick={() => { setFac({ women: false, wudu: false, parking: false, wheelchair: false }); setArea(""); setTypes([]); setQ(""); }}>
           Clear filters
         </button>
       )}
@@ -254,6 +255,12 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               </button>
             ) : locationSummary}
             {locationControls(true)}
+            {nameFilter && (
+              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 text-sm">
+                <span className="min-w-0 truncate">Name: {nameFilter}</span>
+                <button type="button" onClick={() => setQ("")} aria-label="Clear name filter" className="min-h-11 shrink-0 font-semibold text-accent-text">Clear</button>
+              </div>
+            )}
           </div>
 
           <div className="space-y-4 px-4 pb-10 pt-4">
@@ -266,9 +273,9 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
                   type="button"
                   aria-expanded={filtersOpen}
                   onClick={() => setFiltersOpen((v) => !v)}
-                  className={`inline-flex min-h-12 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 text-sm font-semibold ${filtersOpen || activeFacCount ? "text-accent-text" : "text-ink"}`}
+                  className={`inline-flex min-h-12 items-center gap-1.5 rounded-full border border-hairline bg-surface px-3.5 text-sm font-semibold ${filtersOpen || activeFilterCount ? "text-accent-text" : "text-ink"}`}
                 >
-                  <IconFilter className="h-4 w-4" /> Filters{activeFacCount ? ` · ${activeFacCount}` : ""}
+                  <IconFilter className="h-4 w-4" /> Filters{activeFilterCount ? ` · ${activeFilterCount}` : ""}
                 </button>
                 <button
                   type="button"

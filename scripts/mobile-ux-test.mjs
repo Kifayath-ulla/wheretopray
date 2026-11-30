@@ -60,16 +60,36 @@ async function checkPincode(browser) {
     await nearby.waitFor();
     console.log(`Mobile pincode 560001: ${await count.textContent()}`);
 
-    await page.getByRole('button', { name: 'Map', exact: true }).click();
-    await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill('nonexistent name');
-    await page.getByRole('button', { name: 'List', exact: true }).click();
-    await count.filter({ hasText: '0 places within 2 km' }).waitFor();
+    async function applyNameFilter() {
+      await page.getByRole('button', { name: 'Map', exact: true }).click();
+      await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill('nonexistent name');
+      await page.getByRole('button', { name: 'List', exact: true }).click();
+      await count.filter({ hasText: /^0 places within 2 km$/ }).waitFor();
+    }
+
+    await applyNameFilter();
     await search.fill('Sampangirama Nagar');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByText('Near Sampangirama Nagar, Bengaluru', { exact: true }).filter({ visible: true }).waitFor();
     await nearby.waitFor();
     assert.deepEqual(lookups, ['560001', 'Sampangirama Nagar']);
     console.log(`Mobile area search after name filter: ${await count.textContent()}`);
+
+    await applyNameFilter();
+    const nameFilter = page.getByText('Name: nonexistent name', { exact: true });
+    await nameFilter.waitFor({ timeout: 5000 }).catch(async () => {
+      assert.fail(`Mobile List shows "${await count.textContent()}" without identifying the Map name filter.`);
+    });
+    await page.getByRole('button', { name: 'Clear name filter', exact: true }).click();
+    await nameFilter.waitFor({ state: 'hidden' });
+    await nearby.waitFor();
+
+    await applyNameFilter();
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
+    await nameFilter.waitFor({ state: 'hidden' });
+    await nearby.waitFor();
+    console.log(`Mobile List clears the Map name filter: ${await count.textContent()}`);
   } finally {
     await context.close();
   }
