@@ -1,4 +1,5 @@
 import { chromium } from 'playwright';
+import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -60,6 +61,18 @@ try {
   await radius.waitFor({ state: 'hidden' });
   await jamaat.waitFor({ state: 'hidden' });
   console.log('PASS: desktop Near me denial, pincode, radius, jamaat and clear');
+
+  await page.setViewportSize({ width: 1440, height: 600 });
+  await pincode.fill('560001');
+  await panel.getByRole('button', { name: 'Go', exact: true }).click();
+  await jamaat.getByRole('heading', { name: 'Example Masjid' }).waitFor();
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-near-me-short-pincode.png') });
+  const resultHeight = await panel.getByTestId('results').evaluate((el) => el.clientHeight);
+  assert.ok(resultHeight >= 120, `Short desktop results scroller is only ${resultHeight}px high`);
+  await jamaat.getByRole('link', { name: 'Directions' }).click({ trial: true, timeout: 4000 });
+  if (shots) await page.screenshot({ path: join(shots, 'desktop-near-me-short-jamaat.png') });
+  await panel.getByRole('button', { name: /Example Masjid/ }).click({ trial: true, timeout: 4000 });
+  console.log('PASS: jamaat and result row reachable at 1440×600');
 } finally {
   await browser.close();
 }

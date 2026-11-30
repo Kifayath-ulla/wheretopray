@@ -311,7 +311,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
           <PlaceMap places={filtered} center={center} me={me ? [me.lat, me.lng] : null} meAcc={me?.acc} radiusKm={me ? radius : undefined} onMoveEnd={onMoveEnd} selected={selected} onSelect={select} />
         </div>
         <BottomSheet snap={snap} onSnap={setSnap}>
-          <div data-sheet-chrome className="shrink-0 space-y-2.5 border-b border-hairline px-4 pb-2.5 pt-0.5 md:space-y-3 md:pt-4">
+          <div data-sheet-chrome className="shrink-0 space-y-2.5 border-b border-hairline px-4 pb-2.5 pt-0.5 md:max-h-[max(60%,calc(100%_-_16rem))] md:space-y-3 md:overflow-y-auto md:overscroll-y-contain md:pt-4">
             <div className="flex gap-2">
               <label className="relative min-w-0 flex-1">
                 <span className="pointer-events-none absolute left-3.5 top-1/2 -translate-y-1/2 text-ink-3"><IconSearch className="h-5 w-5" /></span>
