@@ -14,7 +14,7 @@ export default function QuickAdd() {
   const tsId = useRef<string | undefined>(undefined);
   const tsToken = useRef("");
   const locationRequest = useRef(0);
-  const submissionKey = useRef<string | undefined>(undefined);
+  const attempt = useRef<{ key: string; payload: Record<string, string> } | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geoMsg, setGeoMsg] = useState("Getting your location...");
@@ -49,7 +49,7 @@ export default function QuickAdd() {
     } catch { /* address stays editable */ }
   }
 
-  function locate() {
+  function locate(userInitiated = false) {
     const request = ++locationRequest.current;
     if (!navigator.geolocation) {
       setGeoMsg("Your browser has no location.");
@@ -60,6 +60,10 @@ export default function QuickAdd() {
       async (p) => {
         if (request !== locationRequest.current) return;
         const g = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6), acc: Math.round(p.coords.accuracy) };
+        if (userInitiated && attempt.current &&
+            (attempt.current.payload.lat !== String(g.lat) || attempt.current.payload.lng !== String(g.lng))) {
+          attempt.current = undefined;
+        }
         setGeo(g);
         setPin({ lat: g.lat, lng: g.lng, source: "gps" });
         setGeoMsg(`Location found (accurate to about ${g.acc} m).`);
@@ -103,14 +107,14 @@ export default function QuickAdd() {
       payload.city = "Bengaluru"; payload.state = "Karnataka";
     }
     try {
-      const key = submissionKey.current ??= crypto.randomUUID();
+      const submitted = attempt.current ??= { key: crypto.randomUUID(), payload };
       const r = await fetch("/api/submissions", {
         method: "POST",
-        headers: { "content-type": "application/json", "Idempotency-Key": key },
-        body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
+        headers: { "content-type": "application/json", "Idempotency-Key": submitted.key },
+        body: JSON.stringify({ kind: "new_place", payload: submitted.payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
       if (r.ok) {
-        submissionKey.current = undefined;
+        attempt.current = undefined;
         if (tsId.current) window.turnstile?.remove(tsId.current);
         tsId.current = undefined;
         setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now();
@@ -139,9 +143,9 @@ export default function QuickAdd() {
 
   const inp = "w-full h-12 px-4 text-base";
   return (
-    <form onSubmit={submit} className="space-y-3">
+    <form onSubmit={submit} onChange={() => { attempt.current = undefined; }} className="space-y-3">
       {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={renderTs} />}
-      <button type="button" onClick={locate} className="btn btn-primary h-14 w-full text-base">Use my current location</button>
+      <button type="button" onClick={() => locate(true)} className="btn btn-primary h-14 w-full text-base">Use my current location</button>
       <p className="text-sm text-ink-2" role="status">{geoMsg}</p>
       {pin && (
         <PinPicker
@@ -150,6 +154,7 @@ export default function QuickAdd() {
           accuracyM={geo?.acc ?? null}
           gps={geo ? { lat: geo.lat, lng: geo.lng } : null}
           onChange={(v) => {
+            if (v.lat !== pin.lat || v.lng !== pin.lng) attempt.current = undefined;
             locationRequest.current++;
             setPin({ ...v, source: "manual" });
             setGeoMsg("");
@@ -164,7 +169,7 @@ export default function QuickAdd() {
         <span className="text-sm font-medium text-ink-2">Type</span>
         <div className="flex flex-wrap gap-2">
           {PLACE_TYPES.map((t) => (
-            <button type="button" key={t.value} onClick={() => setType(t.value)} className={`chip min-h-11 px-4 text-sm ${type === t.value ? "!bg-accent !text-[var(--on-accent)]" : ""}`}>{t.label}</button>
+            <button type="button" key={t.value} onClick={() => { if (t.value !== type) attempt.current = undefined; setType(t.value); }} className={`chip min-h-11 px-4 text-sm ${type === t.value ? "!bg-accent !text-[var(--on-accent)]" : ""}`}>{t.label}</button>
           ))}
         </div>
       </div>
