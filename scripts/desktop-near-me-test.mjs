@@ -73,6 +73,25 @@ try {
   if (shots) await page.screenshot({ path: join(shots, 'desktop-near-me-short-jamaat.png') });
   await panel.getByRole('button', { name: /Example Masjid/ }).click({ trial: true, timeout: 4000 });
   console.log('PASS: jamaat and result row reachable at 1440×600');
+
+  const stalled = await browser.newPage({ viewport: { width: 1440, height: 900 } });
+  await stalled.context().grantPermissions(['geolocation']);
+  await stalled.clock.install();
+  await stalled.addInitScript(() => {
+    navigator.geolocation.watchPosition = () => 17;
+    navigator.geolocation.clearWatch = (id) => { window.clearedWatch = id; };
+  });
+  await stalled.goto(base);
+  const stalledPanel = stalled.getByRole('complementary', { name: 'Places' });
+  await stalledPanel.getByRole('button', { name: 'Near me' }).click();
+  const stalledStatus = stalledPanel.getByRole('status');
+  await stalledStatus.filter({ hasText: 'Finding you...' }).waitFor({ timeout: 5000 });
+  await stalled.clock.fastForward(20_000);
+  assert.equal(await stalled.evaluate(() => window.clearedWatch), 17);
+  await stalledStatus.filter({ hasText: 'Location timed out' }).waitFor({ timeout: 4000 });
+  await stalledPanel.getByRole('textbox', { name: 'Area or pincode' }).waitFor({ state: 'visible' });
+  if (shots) await stalled.screenshot({ path: join(shots, 'desktop-near-me-timeout.png') });
+  console.log('PASS: stalled desktop geolocation watch times out with a pincode fallback');
 } finally {
   await browser.close();
 }

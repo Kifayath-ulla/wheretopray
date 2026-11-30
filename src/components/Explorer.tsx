@@ -111,25 +111,30 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
       if (perm?.state === "denied") { setShowManual(true); setLocMsg("Location is blocked for this site in your browser. Click the lock icon in the address bar and allow Location, or search an area below."); }
     } catch {}
     setLocMsg("Finding you...");
+    const timeoutMessage = "Location timed out. Try again or search for your area or pincode.";
+    const showFallback = (message: string) => { setShowManual(true); setLocMsg(message); };
     let best: GeolocationPosition | null = null, done = false;
     const show = (p: GeolocationPosition) => { const a = Math.round(p.coords.accuracy); setLoc({ lat: p.coords.latitude, lng: p.coords.longitude, acc: a, t: Date.now(), label: `your location (±${a} m)` }); setShowManual(false); setLocMsg(a > 100 ? `Your phone reports ±${a} m. Turn on Precise Location for this browser and GPS / Wi-Fi, then tap Use my location again.` : ""); };
     const finish = () => { if (done) return; done = true; navigator.geolocation.clearWatch(id); clearTimeout(tm); };
     const id = navigator.geolocation.watchPosition(
-      (p) => { if (!best || p.coords.accuracy < best.coords.accuracy) { best = p; show(p); } if (p.coords.accuracy <= 25) finish(); },
+      (p) => { if (done) return; if (!best || p.coords.accuracy < best.coords.accuracy) { best = p; show(p); } if (p.coords.accuracy <= 25) finish(); },
       async (err) => {
-        if (best) return finish();
+        if (done) return;
         finish();
-        setShowManual(true);
+        if (best) return;
+        showFallback(err.code === err.PERMISSION_DENIED ? "You declined location access. Search for your area or pincode instead." : err.code === err.TIMEOUT ? timeoutMessage : "Could not get your location. Search for your area or pincode instead.");
         try {
           const r = await fetch("https://ipwho.is/");
           const j = await r.json();
           if (j.success && j.latitude) { setLoc({ lat: j.latitude, lng: j.longitude, acc: 5000, approx: true, t: Date.now(), label: `approx. ${j.city || "your area"} (from your internet connection, not exact)` }); setLocMsg("Exact location is blocked, so this is only a rough area from your internet connection (can be km off). Allow Precise Location and tap Use my location to retry."); return; }
         } catch {}
-        setLocMsg(err.code === err.PERMISSION_DENIED ? "You declined location access. Search for your area or pincode instead." : err.code === err.TIMEOUT ? "Location timed out. Try again or search for your area or pincode." : "Could not get your location. Search for your area or pincode instead.");
       },
       { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 },
     );
-    const tm = setTimeout(finish, 20000);
+    const tm = setTimeout(() => {
+      finish();
+      if (!best) showFallback(timeoutMessage);
+    }, 20000);
   }
 
   async function searchManual(e: React.FormEvent) {
