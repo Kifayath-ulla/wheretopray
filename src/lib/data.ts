@@ -93,11 +93,19 @@ class JsonRepository implements PlaceRepository {
   }
   async searchPlaceNames(query: string, limit: number, state?: string) {
     const term = query.toLowerCase();
+    function rank(name: string) {
+      const value = name.toLowerCase();
+      if (value === term) return 0;
+      if (value.startsWith(term)) return 1;
+      return value.includes(term) ? 2 : 3;
+    }
     return (await this.all())
-      .filter((p) => p.status === "verified" && (!state || p.state === state) &&
-        (p.name.toLowerCase().includes(term) || p.name_local?.toLowerCase().includes(term)))
-      .sort((a, b) => a.name.localeCompare(b.name) || a.slug.localeCompare(b.slug))
-      .slice(0, limit);
+      .filter((p) => p.status === "verified" && (!state || p.state === state))
+      .map((place) => ({ place, rank: Math.min(rank(place.name), rank(place.name_local ?? "")) }))
+      .filter((match) => match.rank < 3)
+      .sort((a, b) => a.rank - b.rank || a.place.name.localeCompare(b.place.name) || a.place.slug.localeCompare(b.place.slug))
+      .slice(0, limit)
+      .map(({ place }) => place);
   }
   async getPlace(slug: string) {
     return (await this.all()).find((p) => p.slug === slug) ?? null;
@@ -196,16 +204,24 @@ class SupabaseRepository implements PlaceRepository {
   }
   async searchPlaceNames(query: string, limit: number, state?: string) {
     const pattern = query.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
-    const quoted = '"' + pattern.replace(/[\\"]/g, "\\$&") + '"';
-    const params = new URLSearchParams({
-      select: "slug,name,name_local,city",
-      status: "eq.verified",
-      or: `(name.imatch.${quoted},name_local.imatch.${quoted})`,
-      order: "name.asc,slug.asc",
-      limit: String(limit),
-    });
-    if (state) params.set("state", `eq.${state}`);
-    return this.get<PlaceNameMatch>(`places?${params}`);
+    const ranked = await Promise.all([`^${pattern}$`, `^${pattern}`, pattern].map((term) => {
+      const quoted = '"' + term.replace(/[\\"]/g, "\\$&") + '"';
+      const params = new URLSearchParams({
+        select: "slug,name,name_local,city",
+        status: "eq.verified",
+        or: `(name.imatch.${quoted},name_local.imatch.${quoted})`,
+        order: "name.asc,slug.asc",
+        limit: String(limit),
+      });
+      if (state) params.set("state", `eq.${state}`);
+      return this.get<PlaceNameMatch>(`places?${params}`);
+    }));
+    const matches = new Map<string, PlaceNameMatch>();
+    for (const place of ranked.flat()) {
+      if (!matches.has(place.slug)) matches.set(place.slug, place);
+      if (matches.size >= limit) break;
+    }
+    return [...matches.values()];
   }
   async getPlace(slug: string) {
     const r = await this.get<Place>(`places?select=${PLACE_COLS}&status=eq.verified&slug=eq.${encodeURIComponent(slug)}&limit=1`);

@@ -33,6 +33,14 @@ test("a broad place name query shows at most 50 place links and says results wer
   assert.ok(html.includes("Showing first 50 matching places."));
 });
 
+test("exact and prefix place name matches rank ahead of substring matches", async () => {
+  const html = await directory("?q=MaSjiD");
+  const slugs = Array.from(html.matchAll(/<a\b[^>]*href="\/place\/([^"]+)"/g), ([, slug]) => slug);
+  assert.equal(slugs[0], "masjid");
+  assert.ok(slugs.slice(1).includes("masjid-e-askari-bangalore"));
+  assert.ok(!slugs.includes("abdul-gafoor-masjid"));
+});
+
 test("an unmatched query does not show unrelated states", async () => {
   const html = await directory("?q=not-a-directory-location");
   assert.doesNotMatch(html, stateLink);
