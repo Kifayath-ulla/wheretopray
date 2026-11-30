@@ -72,10 +72,11 @@ for o in json.load(open('ov.json')):
   if not st or not nm: continue
   cands.append(dict(src='overture',sid=o['id'],id='ovt-'+o['id'][:20],name=nm,name_local=None,lat=o['lat'],lng=o['lng'],status=st,type=typ(nm),addr=o['addr'],phone=o['phone'],website=o['website'],city=o['city'],state=o['region']))
 # Wikidata
+inscription = re.compile(r'\binscriptions?\b|\bhero\s*stones?\b', re.I)
 for f,need in(('wd_Q32815.json',False),('wd_Q1370598.json',True)):
   for b in json.load(open(f))['results']['bindings']:
     nm=b.get('l',{}).get('value');q=b['i']['value'].rsplit('/',1)[1]
-    if not nm or (need and not STRONG.search(nm)): continue
+    if not nm or inscription.search(nm) or (need and not STRONG.search(nm)): continue
     mm=re.match(r'Point\(([-\d.]+) ([-\d.]+)\)',b['c']['value'])
     if not mm: continue
     cands.append(dict(src='wikidata',sid=q,id='wd-'+q,name=nm,name_local=None,lat=float(mm[2]),lng=float(mm[1]),status='verified',type=typ(nm),addr=None,phone=None,website=None,city=None,state=None))
