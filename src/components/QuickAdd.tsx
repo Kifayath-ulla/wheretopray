@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 import { confirmedPin, type QuickAddPin } from "@/lib/quickAddPin";
+import { EMPTY_ADDRESS, quickAddAddress } from "@/lib/quickAddAddress";
 import PinPicker, { defaultPinCenter } from "@/components/PinPicker";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -18,7 +19,9 @@ export default function QuickAdd() {
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geoMsg, setGeoMsg] = useState("Getting your location...");
-  const [addr, setAddr] = useState({ address: "", area: "", city: "", state: "" });
+  const [gpsAddress, setGpsAddress] = useState(EMPTY_ADDRESS);
+  const [editedAddress, setEditedAddress] = useState<Partial<typeof EMPTY_ADDRESS>>({});
+  const addr = quickAddAddress(gpsAddress, editedAddress, pin?.source === "manual");
   const [name, setName] = useState("");
   const [type, setType] = useState("mosque");
   const [women, setWomen] = useState(false);
@@ -40,7 +43,7 @@ export default function QuickAdd() {
       const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: { "accept-language": "en" } });
       const a = (await r.json()).address ?? {};
       if (request !== locationRequest.current) return;
-      setAddr({
+      setGpsAddress({
         address: [a.house_number, a.road].filter(Boolean).join(" "),
         area: a.suburb || a.neighbourhood || a.quarter || a.village || "",
         city: a.city || a.town || a.county || a.state_district || "",
@@ -66,6 +69,7 @@ export default function QuickAdd() {
         }
         setGeo(g);
         setPin({ lat: g.lat, lng: g.lng, source: "gps" });
+        setGpsAddress(EMPTY_ADDRESS);
         setGeoMsg(`Location found (accurate to about ${g.acc} m).`);
         await reverse(g.lat, g.lng, request);
       },
@@ -134,6 +138,8 @@ export default function QuickAdd() {
       <button onClick={() => {
         setDone("");
         setGeo(null);
+        setGpsAddress(EMPTY_ADDRESS);
+        setEditedAddress({});
         setPin({ ...defaultPinCenter(), source: "seed" });
         locate();
       }} className="btn btn-primary w-full py-3.5">Add another</button>
@@ -201,9 +207,9 @@ export default function QuickAdd() {
       <details className="text-sm">
         <summary className="cursor-pointer text-gray-600 dark:text-ink-3">Address {addr.city ? `(${[addr.area, addr.city].filter(Boolean).join(", ")})` : "(enter if not filled in)"}</summary>
         <div className="mt-2 space-y-2">
-          <input value={addr.address} onChange={(e) => setAddr({ ...addr, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
-          <input value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
-          <input value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
+          <input value={addr.address} onChange={(e) => setEditedAddress({ ...editedAddress, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
+          <input value={addr.area} onChange={(e) => setEditedAddress({ ...editedAddress, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
+          <input value={addr.city} onChange={(e) => setEditedAddress({ ...editedAddress, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
         </div>
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
