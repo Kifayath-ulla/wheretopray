@@ -300,7 +300,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
       </div>
 
       {/* Mobile map mode + desktop map/panel. */}
-      <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] overflow-hidden overscroll-none ${mobileMap ? "" : "max-md:invisible max-md:[&_*]:invisible!"}`}>
+      <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] overflow-hidden overscroll-none ${mobileMap ? "" : "hidden md:block"}`}>
         {mobileMap && (
           <button
             type="button"
