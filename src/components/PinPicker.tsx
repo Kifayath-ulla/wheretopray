@@ -68,6 +68,7 @@ export default function PinPicker({
       scrollZoom: { around: "center" },
       touchZoomRotate: { around: "center" },
       doubleClickZoom: false,
+      boxZoom: false,
     }, "The map can't load on this device. Use your current location instead.");
     if (!m) return;
     map.current = m;
