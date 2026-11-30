@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import GoogleDirections from "@/components/GoogleDirections";
 import { repo, citySlug, type CityCount } from "@/lib/data";
 
 export const revalidate = 60;
@@ -95,13 +96,14 @@ export default async function Directory({ searchParams }: { searchParams: Promis
               : `${placeMatches.length} matching ${placeMatches.length === 1 ? "place" : "places"}.`}
           </p>
           <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-            {placeMatches.slice(0, PLACE_RESULT_LIMIT).map(({ slug, name, name_local, city }) => (
-              <li key={slug} className="border-b border-hairline last:border-0">
-                <Link href={`/place/${encodeURIComponent(slug)}`} className="flex min-h-14 flex-col justify-center px-4 py-2 text-base">
-                  <span>{name}</span>
-                  {name_local && name_local !== name && <span className="text-sm text-ink-2">{name_local}</span>}
-                  {city && city !== "Unknown" && <span className="text-sm text-ink-2">{city}</span>}
+            {placeMatches.slice(0, PLACE_RESULT_LIMIT).map((place) => (
+              <li key={place.slug} className="flex flex-wrap items-center justify-between gap-x-4 border-b border-hairline px-4 last:border-0">
+                <Link href={`/place/${encodeURIComponent(place.slug)}`} className="flex min-h-14 flex-col justify-center py-2 text-base">
+                  <span>{place.name}</span>
+                  {place.name_local && place.name_local !== place.name && <span className="text-sm text-ink-2">{place.name_local}</span>}
+                  {place.city && place.city !== "Unknown" && <span className="text-sm text-ink-2">{place.city}</span>}
                 </Link>
+                <GoogleDirections place={place} className="inline-flex min-h-11 items-center text-sm font-medium text-accent-text hover:underline" />
               </li>
             ))}
           </ul>

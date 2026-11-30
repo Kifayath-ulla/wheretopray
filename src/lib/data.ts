@@ -41,7 +41,7 @@ export interface PlaceRepository {
 
 export class RateLimitError extends Error { constructor() { super("rate_limited"); } }
 export interface CityCount { state: string; city: string; n: number }
-type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city">;
+type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city" | "lat" | "lng">;
 export const citySlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 
 export async function findCity(slug: string) {
@@ -213,7 +213,7 @@ class SupabaseRepository implements PlaceRepository {
     const ranked = await Promise.all([`^${pattern}$`, `^${pattern}`, pattern].map((term) => {
       const quoted = '"' + term.replace(/[\\"]/g, "\\$&") + '"';
       const params = new URLSearchParams({
-        select: "slug,name,name_local,city",
+        select: "slug,name,name_local,city,lat,lng",
         status: "eq.verified",
         or: `(name.imatch.${quoted},name_local.imatch.${quoted})`,
         order: "name.asc,slug.asc",

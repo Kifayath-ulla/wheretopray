@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import GoogleDirections from "@/components/GoogleDirections";
 import { repo } from "@/lib/data";
 import { cityMapHref } from "@/lib/exploreCity";
 import { PLACE_TYPES } from "@/lib/types";
@@ -34,7 +35,12 @@ export default async function Bengaluru() {
         <section key={a} className="mt-6">
           <h2 className="font-semibold">{a} <span className="text-sm text-gray-500">({ps.length})</span></h2>
           <ul className="mt-1 grid gap-1 sm:grid-cols-2">
-            {ps.map((p) => <li key={p.id}><Link href={`/place/${p.slug}`} className="text-sm text-emerald-800 hover:underline">{p.name}</Link></li>)}
+            {ps.map((p) => (
+              <li key={p.id}>
+                <Link href={`/place/${p.slug}`} className="text-sm text-emerald-800 hover:underline">{p.name}</Link>
+                <GoogleDirections place={p} className="flex min-h-11 w-fit items-center text-sm font-medium text-accent-text hover:underline" />
+              </li>
+            ))}
           </ul>
         </section>
       ))}

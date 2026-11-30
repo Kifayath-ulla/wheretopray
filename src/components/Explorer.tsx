@@ -8,7 +8,9 @@ import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
 import { qiblaBearing } from "@/lib/qibla";
 import { pickNextJamaat, fmtClock } from "@/lib/jamaatPick";
 const GoogleLookup = dynamic(() => import("./GoogleLookup"), { ssr: false });
-import { IconDirections, IconFilter, IconLocate, IconMap, IconPhone, IconPin, IconSearch } from "./ui/Icons";
+import { IconFilter, IconLocate, IconMap, IconPhone, IconPin, IconSearch } from "./ui/Icons";
+import GoogleDirections from "./GoogleDirections";
+import { googleDirectionsUrl } from "@/lib/directions";
 import { mapLinks, QUALITY_NOTE, SHORT_NOTE } from "@/lib/maplinks";
 import { TYPE_COLOR, TYPE_LABEL, fmtDistance } from "@/lib/typeStyle";
 
@@ -18,11 +20,6 @@ const MAX_LOADED = 6000;
 const ROW_H = 72;
 
 type Loc = { lat: number; lng: number; label: string; acc?: number; approx?: boolean; t?: number };
-
-export function directionsLinks(p: { lat: number; lng: number; name: string }) {
-  const l = mapLinks(p);
-  return { google: l.googleDir, apple: l.appleDir };
-}
 
 function telHref(phone?: string | null) {
   if (!phone || !/^[+\d][\d\s()-]{4,20}$/.test(phone)) return null;
@@ -363,7 +360,6 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
     const how = pick.reachableWalk ? `~${pick.walkMin} min walk` : `~${pick.driveMin} min drive`;
     const title = friday && pick.slot.kind === "jumuah" ? "Best for Jumu'ah" : "Next jamaat you can reach";
     const tel = telHref(p.phone);
-    const dir = mapLinks(p).googleDir;
     return (
       <section className="rounded-2xl border border-accent/25 bg-accent-soft p-4" data-testid="nearest-jamaat">
         <p className="text-xs font-semibold uppercase tracking-wide text-accent-text">{title}</p>
@@ -377,7 +373,7 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
           {p.parking && <span className="chip gap-1 text-xs text-accent-text">Parking</span>}
         </div>
         <div className="mt-3 flex gap-2">
-          <a href={dir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 flex-1 text-sm"><IconDirections className="h-4 w-4" /> Directions</a>
+          <GoogleDirections place={p} className="btn btn-primary min-h-12 flex-1 text-center text-sm" icon />
           {tel ? <a href={tel} className="btn btn-secondary h-12 px-4 text-sm"><IconPhone className="h-4 w-4" /> Call</a> : <Link href={`/place/${p.slug}`} className="btn btn-secondary h-12 px-4 text-sm">Details</Link>}
         </div>
         <p className="mt-2 text-xs text-ink-3">Community-reported jamaat time. Confirm locally. Travel time is an estimate.</p>
@@ -398,7 +394,6 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
 }
 
 function PlaceCard({ p }: { p: Place & { _d?: number } }) {
-  const dir = mapLinks(p).googleDir;
   const tel = telHref(p.phone);
   return (
     <li className="rounded-2xl border border-hairline bg-surface p-4 shadow-soft">
@@ -416,7 +411,7 @@ function PlaceCard({ p }: { p: Place & { _d?: number } }) {
         {p.parking === true && <span className="inline-flex min-h-9 items-center rounded-full bg-accent-soft px-2.5 text-xs font-medium text-accent-text">Parking</span>}
       </div>
       <div className="mt-3 flex gap-2">
-        <a href={dir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 flex-1 text-sm"><IconDirections className="h-4 w-4" /> Directions</a>
+        <GoogleDirections place={p} className="btn btn-primary min-h-12 flex-1 text-center text-sm" icon />
         {tel ? (
           <a href={tel} className="btn btn-secondary h-12 min-w-[5.5rem] px-4 text-sm"><IconPhone className="h-4 w-4" /> Call</a>
         ) : (
@@ -428,7 +423,6 @@ function PlaceCard({ p }: { p: Place & { _d?: number } }) {
 }
 
 function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
-  const l = mapLinks(p);
   const note = p.location_quality ? QUALITY_NOTE[p.location_quality] : undefined;
   const tel = telHref(p.phone);
   return (
@@ -446,7 +440,7 @@ function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
       </div>
       {note && (p.location_quality === "approximate" || p.location_quality === "listing") && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{note}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <a href={l.googleDir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 px-4 text-sm">Directions</a>
+        <GoogleDirections place={p} className="btn btn-primary min-h-12 px-4 text-sm" />
         {tel && <a href={tel} className="chip min-h-12 px-4 text-sm">Call</a>}
         <Link href={`/place/${p.slug}`} className="chip min-h-12 px-4 text-sm">Details</Link>
       </div>
@@ -455,7 +449,7 @@ function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
 }
 
 const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: number }; onSelect: (slug: string) => void; active: boolean; top?: number }) {
-  const d = directionsLinks(p);
+  const apple = googleDirectionsUrl(p) ? mapLinks(p).appleDir : null;
   return (
     <li className={`flex items-center gap-3 rounded-2xl px-2 ${active ? "bg-surface-2" : ""}`} style={{ height: ROW_H, position: top == null ? undefined : "absolute", top, left: 0, right: 0 }}>
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full" style={{ background: `${TYPE_COLOR[p.type]}1f` }} aria-hidden>
@@ -468,8 +462,8 @@ const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: 
       <div className="flex shrink-0 flex-col items-end gap-1">
         {p._d !== undefined && <span className="text-sm font-semibold text-accent-text" data-testid="distance">{fmtDistance(p._d)}</span>}
         <span className="flex gap-1.5 text-xs">
-          <a href={d.google} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-accent-soft px-3 font-medium text-accent-text" aria-label={`Google Maps directions to ${p.name}`}>Google</a>
-          <a href={d.apple} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-3 font-medium" aria-label={`Apple Maps directions to ${p.name}`}>Apple</a>
+          <GoogleDirections place={p} className="inline-flex min-h-11 max-w-28 items-center rounded-full bg-accent-soft px-2 text-center font-medium text-accent-text" />
+          {apple && <a href={apple} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-3 font-medium" aria-label={`Apple Maps directions to ${p.name}`}>Apple</a>}
         </span>
       </div>
     </li>
