@@ -60,6 +60,10 @@ export type Pick = {
 const WALK_KMH = 5;
 const DRIVE_KMH = 22;
 
+function rank(c: Pick): number {
+  return c.reachableWalk ? 0 : c.reachableDrive ? 1 : 2;
+}
+
 /** Rank places you can still reach before the next community jamaat. Uses only stored times. */
 export function pickNextJamaat(
   places: (Place & { _d?: number })[],
@@ -76,33 +80,33 @@ export function pickNextJamaat(
     const slots = slotsFor(p, friday);
     if (!slots.length) continue;
     withTimes++;
-    // Prefer upcoming today; if Friday, prefer Jumu'ah when still upcoming.
-    const upcoming = slots
-      .filter((s) => s.mins >= nowMin - 5)
-      .sort((a, b) => {
-        if (friday && a.kind === "jumuah" && b.kind !== "jumuah" && a.mins >= nowMin) return -1;
-        if (friday && b.kind === "jumuah" && a.kind !== "jumuah" && b.mins >= nowMin) return 1;
-        return a.mins - b.mins;
-      });
-    const slot = upcoming[0];
-    if (!slot) continue;
-    const leftMin = slot.mins - nowMin;
-    if (leftMin < 0) continue;
+    const hasUpcomingDaily = !friday && slots.some((slot) => slot.kind === "jamaat" && slot.mins >= nowMin);
     const walkMin = Math.round((p._d / WALK_KMH) * 60);
     const driveMin = Math.max(3, Math.round((p._d / DRIVE_KMH) * 60));
-    candidates.push({
-      place: p as Place & { _d: number },
-      slot,
-      walkMin,
-      driveMin,
-      leftMin,
-      reachableWalk: walkMin <= leftMin,
-      reachableDrive: driveMin <= leftMin,
+    const upcoming: Pick[] = [];
+    for (const slot of slots) {
+      const leftMin = slot.mins - nowMin;
+      if (leftMin < 0 || (hasUpcomingDaily && slot.kind === "jumuah")) continue;
+      upcoming.push({
+        place: p as Place & { _d: number },
+        slot,
+        walkMin,
+        driveMin,
+        leftMin,
+        reachableWalk: walkMin <= leftMin,
+        reachableDrive: driveMin <= leftMin,
+      });
+    }
+    upcoming.sort((a, b) => {
+      const byRank = rank(a) - rank(b);
+      if (byRank !== 0) return byRank;
+      if (friday && a.slot.kind !== b.slot.kind) return a.slot.kind === "jumuah" ? -1 : 1;
+      return a.slot.mins - b.slot.mins;
     });
+    if (upcoming[0]) candidates.push(upcoming[0]);
   }
   candidates.sort((a, b) => {
     // Prefer walk-reachable, then drive-reachable, then nearest. Sooner slot is only a tiebreaker.
-    const rank = (c: Pick) => (c.reachableWalk ? 0 : c.reachableDrive ? 1 : 2);
     const ar = rank(a), br = rank(b);
     if (ar !== br) return ar - br;
     if (a.place._d !== b.place._d) return a.place._d - b.place._d;
