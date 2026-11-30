@@ -194,7 +194,7 @@ export default function QuickAdd() {
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div ref={tsEl} />
-      {err && <p className="text-sm text-red-700 dark:text-red-400">{err}</p>}
+      {err && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{err}</p>}
       {!coordinates && <p id="quick-add-pin-required" className="text-sm text-ink-2">Use GPS or place the pin on the map before adding this place.</p>}
       <button disabled={busy || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
       <p className="text-center text-xs text-gray-500 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
