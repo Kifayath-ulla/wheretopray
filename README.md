@@ -28,6 +28,18 @@ Set `SCREENSHOT_DIR` to save the denied-location and pincode states, or `BASE_UR
 With the local app running, install Chromium with `npx playwright install chromium` and run
 `npm run test:qibla`. Set `BASE_URL` for a non-default local port or `CHROMIUM_PATH` to use an existing Chromium.
 
+### Submission retry regression
+
+Run the app locally without Turnstile keys, then in another terminal run:
+
+```bash
+npm install --no-save --package-lock=false playwright
+npx playwright install chromium
+node --test scripts/submission-retry-test.mjs
+```
+
+The test intercepts every submission; nothing is stored. Set `BASE_URL` for a non-default port or `CHROMIUM_PATH` to use an existing Chrome installation.
+
 ## Pages
 - `/` map (MapLibre + OSM tiles) with searchable list, type/area/facility filters, Near me
 - `/place/[slug]` place details, Aladhan prayer times, directions, report a fix

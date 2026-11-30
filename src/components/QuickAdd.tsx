@@ -100,15 +100,19 @@ export default function QuickAdd() {
     if (!payload.city && pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78) {
       payload.city = "Bengaluru"; payload.state = "Karnataka";
     }
-    const r = await fetch("/api/submissions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
-    });
-    const d = await r.json().catch(() => ({}));
-    setBusy(false);
-    if (r.ok) { setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now(); }
-    else setErr(d.error ?? "Something went wrong. Please try again.");
+    try {
+      const r = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
+      });
+      if (r.ok) { setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now(); }
+      else setErr((await r.json().catch(() => ({}))).error ?? "Something went wrong. Please try again.");
+    } catch {
+      setErr("Could not send your submission. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (done) return (
