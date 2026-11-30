@@ -6,7 +6,7 @@ import { PLACE_TYPES } from "@/lib/types";
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
 
-export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string> }) {
+export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [err, setErr] = useState("");
   const [loc, setLoc] = useState({ lat: "", lng: "", city: "", state: "", country: "IN", area: "" });
@@ -106,18 +106,24 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
       ) : (
         <>
           <p className="text-sm text-gray-600">Reporting a fix for <b>{placeName}</b></p>
-          <div className="space-y-1.5">
-            <label htmlFor={issueId} className="block text-sm font-medium text-ink-2">What needs correcting?</label>
-            <select id={issueId} name="issue" className={field} defaultValue={prefill ? "Timings" : undefined}>
-              <option>Wrong name</option><option>Wrong location</option><option>Wrong type</option><option>Timings</option><option>Facilities</option><option>Permanently closed</option><option>Other</option>
-            </select>
-          </div>
-          <input name="name" maxLength={150} placeholder="Corrected name (optional)" className={field} />
-          <input name="address" maxLength={500} placeholder="Corrected address (optional)" className={field} />
-          <div className="flex gap-2"><input name="lat" inputMode="decimal" placeholder="Corrected latitude" className={field} /><input name="lng" inputMode="decimal" placeholder="Corrected longitude" className={field} /></div>
+          {timingOnly ? (
+            <input type="hidden" name="issue" value="Timings" />
+          ) : (
+            <>
+              <div className="space-y-1.5">
+                <label htmlFor={issueId} className="block text-sm font-medium text-ink-2">What needs correcting?</label>
+                <select id={issueId} name="issue" className={field} defaultValue={prefill ? "Timings" : undefined}>
+                  <option>Wrong name</option><option>Wrong location</option><option>Wrong type</option><option>Timings</option><option>Facilities</option><option>Permanently closed</option><option>Other</option>
+                </select>
+              </div>
+              <input name="name" maxLength={150} placeholder="Corrected name (optional)" className={field} />
+              <input name="address" maxLength={500} placeholder="Corrected address (optional)" className={field} />
+              <div className="flex gap-2"><input name="lat" inputMode="decimal" placeholder="Corrected latitude" className={field} /><input name="lng" inputMode="decimal" placeholder="Corrected longitude" className={field} /></div>
+            </>
+          )}
           <fieldset className="space-y-2 rounded-xl border border-hairline p-3">
             <legend className="px-1 text-xs font-medium text-ink-2">Jamaat times here (optional, only if you know them)</legend>
-            <div className="grid grid-cols-3 gap-2">
+            <div className={`grid gap-2 ${timingOnly ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
               {(["fajr", "zuhr", "asr", "maghrib", "isha"] as const).map((k) => (
                 <label key={k} className="text-xs capitalize text-ink-2">{k}<input name={`jamaat_${k}`} type="time" defaultValue={prefill?.[k] ?? ""} className="mt-0.5 h-9 w-full px-2 text-sm" /></label>
               ))}
@@ -126,7 +132,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
           </fieldset>
         </>
       )}
-      <textarea name="notes" maxLength={1000} placeholder={kind === "fix" ? "What should be corrected? *" : "Notes (iqama times, facilities, who runs it)"} required={kind === "fix"} defaultValue={prefill ? "Jamaat times have changed: " : undefined} className={field} rows={3} />
+      <textarea name="notes" maxLength={1000} placeholder={timingOnly ? "Timing details (required)" : kind === "fix" ? "What should be corrected? *" : "Notes (iqama times, facilities, who runs it)"} required={kind === "fix"} defaultValue={prefill ? "Jamaat times have changed: " : undefined} className={field} rows={3} />
       <input name="contact" type="email" maxLength={120} placeholder="Your email (optional)" className={field} />
       {TS_KEY && <div ref={tsEl} />}
       <button disabled={state === "sending"} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{state === "sending" ? "Sending..." : "Submit"}</button>
