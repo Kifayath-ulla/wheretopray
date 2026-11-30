@@ -3,10 +3,21 @@ import { chromium } from 'playwright';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3105';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
-async function checkAddress({ latitude, longitude, town }) {
+async function checkAddress({ latitude, longitude, town, movedAddress }) {
   const position = { latitude, longitude, accuracy: 20 };
   const context = await browser.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, geolocation: position, permissions: ['geolocation'] });
-  await context.route('https://nominatim.openstreetmap.org/reverse?**', (route) => route.fulfill({ json: { address: { road: 'GPS Road', suburb: 'GPS Area', town, state: 'Karnataka' } } }));
+  let movedLookups = 0;
+  let releaseLookup;
+  const lookupReady = new Promise((resolve) => { releaseLookup = resolve; });
+  await context.route('https://nominatim.openstreetmap.org/reverse?**', async (route) => {
+    const coords = new URL(route.request().url()).searchParams;
+    if (Number(coords.get('lat')) === latitude && Number(coords.get('lon')) === longitude) {
+      return route.fulfill({ json: { address: { road: 'GPS Road', suburb: 'GPS Area', town, state: 'Karnataka' } } });
+    }
+    movedLookups++;
+    await lookupReady;
+    return movedAddress ? route.fulfill({ json: { address: movedAddress } }) : route.fulfill({ status: 503 });
+  });
   let posts = 0;
   await context.route('**/api/submissions', (route) => { posts++; return route.fulfill({ json: { ok: true } }); });
   const page = await context.newPage();
@@ -18,13 +29,22 @@ async function checkAddress({ latitude, longitude, town }) {
   assert.equal(await street.inputValue(), 'GPS Road');
   await street.fill('Gate 2');
   await page.getByRole('button', { name: 'Move pin east' }).click();
+  await page.getByRole('button', { name: 'Move pin east' }).click();
   await page.getByText(`Address (${town})`, { exact: true }).waitFor();
   assert.equal(await street.inputValue(), 'Gate 2');
   assert.equal(await area.inputValue(), '');
-  if (process.env.SCREENSHOT_DIR && town === 'Devanahalli') {
+  const submit = page.getByRole('button', { name: 'Add this place' });
+  assert.equal(await submit.isDisabled(), true);
+  if (process.env.SCREENSHOT_DIR && movedAddress) {
     await area.focus();
     await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/after.png` });
   }
+  releaseLookup();
+  const areaAfter = movedAddress?.suburb ?? '';
+  const cityAfter = movedAddress?.town ?? town;
+  await page.getByText(areaAfter ? `Address (${areaAfter}, ${cityAfter})` : `Address (${cityAfter})`, { exact: true }).waitFor();
+  await page.getByText("Looking up the pin's address...", { exact: true }).waitFor({ state: 'hidden' });
+  assert.equal(movedLookups, 1);
   await page.getByRole('textbox', { name: 'Name', exact: true }).fill('Test Masjid');
   if (town === 'Mysuru') {
     await city.fill('');
@@ -40,14 +60,17 @@ async function checkAddress({ latitude, longitude, town }) {
   const { payload } = submission.postDataJSON();
   assert.notEqual(Number(payload.lng), position.longitude);
   assert.equal(payload.address, 'Gate 2');
-  assert.equal(payload.area, '');
-  assert.equal(payload.city, town);
-  assert.equal(payload.state, 'Karnataka');
-  console.log(`PASS ${town}: moved pin preserves edited street and GPS town, drops stale GPS area`);
+  assert.equal(payload.area, areaAfter);
+  assert.equal(payload.city, cityAfter);
+  assert.equal(payload.state, movedAddress?.state ?? 'Karnataka');
+  console.log(`PASS ${town}: ${movedAddress ? 'refreshed city, state and area while preserving the street edit' : 'failed lookup kept coarse address only; blank city was not submitted'}`);
   await context.close();
 }
 try {
-  await checkAddress({ latitude: 13.247, longitude: 77.713, town: 'Devanahalli' });
+  await checkAddress({
+    latitude: 12.74, longitude: 77.75, town: 'Attibele',
+    movedAddress: { road: 'Market Road', suburb: 'New Area', town: 'Hosur', state: 'Tamil Nadu' },
+  });
   await checkAddress({ latitude: 12.296, longitude: 76.639, town: 'Mysuru' });
 } finally {
   await browser.close();

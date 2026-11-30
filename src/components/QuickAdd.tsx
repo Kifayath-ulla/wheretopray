@@ -3,7 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 import { confirmedPin, type QuickAddPin } from "@/lib/quickAddPin";
-import { EMPTY_ADDRESS, quickAddAddress } from "@/lib/quickAddAddress";
+import { EMPTY_ADDRESS, clearAddressDetails, quickAddAddress } from "@/lib/quickAddAddress";
 import PinPicker, { defaultPinCenter } from "@/components/PinPicker";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -15,14 +15,16 @@ export default function QuickAdd() {
   const tsId = useRef<string | undefined>(undefined);
   const tsToken = useRef("");
   const locationRequest = useRef(0);
+  const pinLookupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cityInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ key: string; payload: Record<string, string> } | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geoMsg, setGeoMsg] = useState("Getting your location...");
-  const [gpsAddress, setGpsAddress] = useState(EMPTY_ADDRESS);
+  const [automaticAddress, setAutomaticAddress] = useState(EMPTY_ADDRESS);
+  const [pinLookupPending, setPinLookupPending] = useState(false);
   const [editedAddress, setEditedAddress] = useState<Partial<typeof EMPTY_ADDRESS>>({});
-  const addr = quickAddAddress(gpsAddress, editedAddress, pin?.source === "manual");
+  const addr = quickAddAddress(automaticAddress, editedAddress);
   const [name, setName] = useState("");
   const [type, setType] = useState("mosque");
   const [women, setWomen] = useState(false);
@@ -41,20 +43,27 @@ export default function QuickAdd() {
 
   async function reverse(lat: number, lng: number, request: number) {
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: { "accept-language": "en" } });
-      const a = (await r.json()).address ?? {};
-      if (request !== locationRequest.current) return;
-      setGpsAddress({
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, {
+        headers: { "accept-language": "en" }, signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) return;
+      const { address: a } = await r.json();
+      if (!a || request !== locationRequest.current) return;
+      const next = {
         address: [a.house_number, a.road].filter(Boolean).join(" "),
         area: a.suburb || a.neighbourhood || a.quarter || a.village || "",
         city: a.city || a.town || a.county || a.state_district || "",
         state: a.state || "",
-      });
+      };
+      if (Object.values(next).some(Boolean)) setAutomaticAddress(next);
     } catch { /* address stays editable */ }
+    finally { if (request === locationRequest.current) setPinLookupPending(false); }
   }
 
   function locate(userInitiated = false) {
     const request = ++locationRequest.current;
+    clearTimeout(pinLookupTimer.current);
+    setPinLookupPending(false);
     if (!navigator.geolocation) {
       setGeoMsg("Your browser has no location.");
       return;
@@ -70,7 +79,7 @@ export default function QuickAdd() {
         }
         setGeo(g);
         setPin({ lat: g.lat, lng: g.lng, source: "gps" });
-        setGpsAddress(EMPTY_ADDRESS);
+        setAutomaticAddress(EMPTY_ADDRESS);
         setGeoMsg(`Location found (accurate to about ${g.acc} m).`);
         await reverse(g.lat, g.lng, request);
       },
@@ -89,13 +98,17 @@ export default function QuickAdd() {
     setPin({ ...defaultPinCenter(), source: "seed" });
     renderTs();
     locate();
+    return () => {
+      clearTimeout(pinLookupTimer.current);
+      locationRequest.current++;
+    };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const coordinates = confirmedPin(pin);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!coordinates || !pin || busy) return;
+    if (!coordinates || !pin || busy || pinLookupPending) return;
     const fallbackCity = editedAddress.city === undefined && !addr.city &&
       pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78;
     const city = fallbackCity ? "Bengaluru" : addr.city.trim();
@@ -146,7 +159,7 @@ export default function QuickAdd() {
       <button onClick={() => {
         setDone("");
         setGeo(null);
-        setGpsAddress(EMPTY_ADDRESS);
+        setAutomaticAddress(EMPTY_ADDRESS);
         setEditedAddress({});
         setPin({ ...defaultPinCenter(), source: "seed" });
         locate();
@@ -160,7 +173,7 @@ export default function QuickAdd() {
     <form onSubmit={submit} onChange={() => { attempt.current = undefined; }} className="space-y-3">
       {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={renderTs} />}
       <button type="button" onClick={() => locate(true)} className="btn btn-primary h-14 w-full text-base">Use my current location</button>
-      <p className="text-sm text-ink-2" role="status">{geoMsg}</p>
+      <p className="text-sm text-ink-2" role="status">{pinLookupPending ? "Looking up the pin's address..." : geoMsg}</p>
       {pin && (
         <PinPicker
           value={pin}
@@ -168,8 +181,14 @@ export default function QuickAdd() {
           accuracyM={geo?.acc ?? null}
           gps={geo ? { lat: geo.lat, lng: geo.lng } : null}
           onChange={(v) => {
-            if (v.lat !== pin.lat || v.lng !== pin.lng) attempt.current = undefined;
-            locationRequest.current++;
+            if (v.lat !== pin.lat || v.lng !== pin.lng || pin.source === "seed") {
+              attempt.current = undefined;
+              const request = ++locationRequest.current;
+              clearTimeout(pinLookupTimer.current);
+              setAutomaticAddress(clearAddressDetails);
+              setPinLookupPending(true);
+              pinLookupTimer.current = setTimeout(() => { void reverse(v.lat, v.lng, request); }, 1000);
+            }
             setPin({ ...v, source: "manual" });
             setGeoMsg("");
           }}
@@ -224,7 +243,7 @@ export default function QuickAdd() {
       <div ref={tsEl} />
       {err && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{err}</p>}
       {!coordinates && <p id="quick-add-pin-required" className="text-sm text-ink-2">Use GPS or place the pin on the map before adding this place.</p>}
-      <button disabled={busy || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
+      <button disabled={busy || pinLookupPending || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
       <p className="text-center text-xs text-gray-500 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
     </form>
   );
