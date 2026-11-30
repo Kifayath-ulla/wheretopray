@@ -53,6 +53,20 @@ async function sandbox(options) {
   return context;
 }
 
+async function checkFragmentWithoutNativeReveal(page) {
+  const place = new URL(page.url());
+  place.hash = '';
+  await page.goto(place.href);
+  const field = page.locator('#jamaat-timings').getByLabel(/^asr$/i);
+  assert.equal(await field.isVisible(), false, 'An ordinary visit should keep the timing form collapsed');
+  await page.evaluate(() => {
+    history.replaceState(history.state, '', '#jamaat-timings');
+    window.dispatchEvent(new HashChangeEvent('hashchange'));
+  });
+  await field.waitFor({ state: 'visible', timeout: 5000 });
+  console.log('PASS fragment opens the timing form without native details auto-expansion');
+}
+
 try {
   const desktop = await sandbox({ viewport: { width: 1440, height: 900 } });
   const desktopPage = shots ? await explore(desktop, 'Near me') : null;
@@ -86,6 +100,7 @@ try {
   assert.equal(await page.getByRole('heading', { level: 1 }).textContent(), picked.name);
   assert.equal(await page.evaluate(() => sessionStorage.getItem('wtp-loc')), location);
   await submitTiming(page, picked.id, 'mobile');
+  await checkFragmentWithoutNativeReveal(page);
 
   if (desktopPage) {
     await desktopPage.goto(new URL(page.url()).href);

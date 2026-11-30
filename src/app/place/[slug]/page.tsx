@@ -5,6 +5,7 @@ import { repo } from "@/lib/data";
 import PrayerTimes from "@/components/PrayerTimes";
 import SubmissionForm from "@/components/SubmissionForm";
 import JamaatConfirm from "@/components/JamaatConfirm";
+import JamaatTimingForm from "@/components/JamaatTimingForm";
 import TimetableShare from "@/components/TimetableShare";
 import { compassPoint, qiblaBearing, KAABA } from "@/lib/qibla";
 import { distanceKm } from "@/lib/geo";
@@ -101,12 +102,7 @@ export default async function PlacePage({ params }: Props) {
           <JamaatConfirm placeId={p.id} placeName={p.name} confirmedAt={p.jamaat_confirmed_at} prefill={prefill} />
         </div>
       ) : (
-        <details className="card group p-5">
-          <summary className="flex cursor-pointer items-center justify-between font-semibold">Add jamaat timing <span className="text-ink-3 transition-transform group-open:rotate-90"><IconChevron /></span></summary>
-          <div id="jamaat-timings" tabIndex={-1} className="mt-4 scroll-mt-24">
-            <SubmissionForm kind="fix" placeId={p.id} placeName={p.name} timingOnly />
-          </div>
-        </details>
+        <JamaatTimingForm placeId={p.id} placeName={p.name} />
       )}
 
       <details className="card group p-5">
