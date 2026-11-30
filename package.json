@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "tsx --test src/lib/quickAddPin.test.ts",
     "lint": "eslint",
     "test": "tsx --test src/lib/*.test.ts",
     "import:osm": "tsx scripts/import-osm.ts",
