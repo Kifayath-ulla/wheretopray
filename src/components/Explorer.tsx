@@ -255,12 +255,6 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               </button>
             ) : locationSummary}
             {locationControls(true)}
-            {nameFilter && (
-              <div className="flex items-center justify-between gap-2 rounded-xl bg-surface-2 px-3 text-sm">
-                <span className="min-w-0 truncate">Name: {nameFilter}</span>
-                <button type="button" onClick={() => setQ("")} aria-label="Clear name filter" className="min-h-11 shrink-0 font-semibold text-accent-text">Clear</button>
-              </div>
-            )}
           </div>
 
           <div className="space-y-4 px-4 pb-10 pt-4">
@@ -289,7 +283,15 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
 
             {filtersOpen && <div className="rounded-2xl border border-hairline bg-surface p-4">{filtersPanel}</div>}
 
-            <p className="eyebrow">{filtered.length.toLocaleString("en-IN")} places{me ? ` within ${radius} km` : ""}</p>
+            <div className="flex items-center justify-between gap-2">
+              <p className="eyebrow shrink-0">{filtered.length.toLocaleString("en-IN")} places{me ? ` within ${radius} km` : ""}</p>
+              {nameFilter && (
+                <div className="inline-flex min-w-0 items-center gap-2 rounded-full bg-surface-2 px-3 text-sm">
+                  <span className="min-w-0 truncate">Name: {nameFilter}</span>
+                  <button type="button" onClick={() => setQ("")} aria-label="Clear name filter" className="min-h-11 shrink-0 font-semibold text-accent-text">Clear</button>
+                </div>
+              )}
+            </div>
             {me && filtered.length === 0 && <p className="rounded-2xl bg-surface p-5 text-center text-base text-ink-2">Nothing within {radius} km. Try a bigger radius.</p>}
             {listCards}
             <GoogleLookup bbox={view} q={q} />

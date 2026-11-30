@@ -60,14 +60,14 @@ async function checkPincode(browser) {
     await nearby.waitFor();
     console.log(`Mobile pincode 560001: ${await count.textContent()}`);
 
-    async function applyNameFilter() {
+    async function applyNameFilter(term = 'nonexistent name') {
       await page.getByRole('button', { name: 'Map', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill('nonexistent name');
+      await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill(term);
       await page.getByRole('button', { name: 'List', exact: true }).click();
-      await count.filter({ hasText: /^0 places within 2 km$/ }).waitFor();
     }
 
     await applyNameFilter();
+    await count.filter({ hasText: /^0 places within 2 km$/ }).waitFor();
     await search.fill('Sampangirama Nagar');
     await page.getByRole('button', { name: 'Search', exact: true }).click();
     await page.getByText('Near Sampangirama Nagar, Bengaluru', { exact: true }).filter({ visible: true }).waitFor();
@@ -90,6 +90,23 @@ async function checkPincode(browser) {
     await nameFilter.waitFor({ state: 'hidden' });
     await nearby.waitFor();
     console.log(`Mobile List clears the Map name filter: ${await count.textContent()}`);
+
+    await page.getByRole('button', { name: /^Filters/ }).click();
+    const place = page.locator('.sheet-scroll').first().locator('a[href^="/place/"]').first();
+    const placeName = (await place.innerText()).split('\n')[0].trim();
+    await applyNameFilter(placeName);
+    await page.setViewportSize({ width: 667, height: 375 });
+    await nearby.waitFor();
+    for (const target of [
+      page.getByRole('button', { name: /^Filters/ }),
+      page.getByRole('button', { name: 'Map', exact: true }),
+      page.getByRole('button', { name: 'Clear name filter', exact: true }),
+      place,
+    ]) {
+      await target.evaluate((el) => el.scrollIntoView({ block: 'end' }));
+      await target.click({ trial: true, timeout: 3000 });
+    }
+    console.log(`Mobile landscape (667x375) reaches the controls and results with a name filter: ${await count.textContent()}`);
   } finally {
     await context.close();
   }
