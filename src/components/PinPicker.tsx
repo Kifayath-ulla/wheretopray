@@ -46,6 +46,7 @@ export default function PinPicker({
   const ready = useRef(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
+  const [mapAvailable, setMapAvailable] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [lift, setLift] = useState(false);
 
@@ -70,6 +71,7 @@ export default function PinPicker({
       doubleClickZoom: false,
       boxZoom: false,
     }, "The map can't load on this device. Use your current location instead.");
+    setMapAvailable(m !== null);
     if (!m) return;
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -192,9 +194,10 @@ export default function PinPicker({
             <button
               key={label}
               type="button"
+              disabled={!mapAvailable}
               onClick={() => nudge(dLat, dLng)}
               aria-label={`Move pin ${label === "N" ? "north" : label === "S" ? "south" : label === "E" ? "east" : "west"}`}
-              className="inline-flex h-12 min-w-12 items-center justify-center rounded-xl border border-hairline bg-surface text-sm font-semibold text-ink-2"
+              className="inline-flex h-12 min-w-12 items-center justify-center rounded-xl border border-hairline bg-surface text-sm font-semibold text-ink-2 disabled:opacity-50"
               data-testid={`nudge-${label.toLowerCase()}`}
             >
               {label}
