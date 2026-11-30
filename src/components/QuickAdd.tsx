@@ -113,7 +113,7 @@ export default function QuickAdd() {
         headers: { "content-type": "application/json", "Idempotency-Key": submitted.key },
         body: JSON.stringify({ kind: "new_place", payload: submitted.payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
-      if (r.ok || (r.status >= 400 && r.status < 500 && r.status !== 429)) attempt.current = undefined;
+      if (r.ok || (r.status >= 400 && r.status < 500)) attempt.current = undefined;
       if (r.ok) {
         if (tsId.current) window.turnstile?.remove(tsId.current);
         tsId.current = undefined;

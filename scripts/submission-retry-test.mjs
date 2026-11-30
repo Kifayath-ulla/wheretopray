@@ -43,7 +43,8 @@ for (const { width, height, isMobile, status, error } of [
   { width: 1440, height: 900, isMobile: false, status: 429, error: "Too many submissions." },
   { width: 1440, height: 900, isMobile: false, status: 502, error: "Server unavailable." },
 ]) {
-  const rejected = status === 400;
+  const rejected = status >= 400 && status < 500;
+  const invalidCity = status === 400;
   for (const flow of flows) {
     test(`${flow.path} at ${width}px allows retry after ${status ? `HTTP ${status}` : "a disconnected POST"}`, async () => {
       const context = await browser.newContext({
@@ -51,7 +52,7 @@ for (const { width, height, isMobile, status, error } of [
         viewport: { width, height },
         isMobile,
         hasTouch: isMobile,
-        geolocation: { latitude: rejected ? 13.6 : 12.9716, longitude: 77.5946 },
+        geolocation: { latitude: invalidCity ? 13.6 : 12.9716, longitude: 77.5946 },
         permissions: ["geolocation"],
         serviceWorkers: "block",
       });
@@ -87,7 +88,7 @@ for (const { width, height, isMobile, status, error } of [
         }
         const nameInput = flow.nameField(page);
         const extraInput = flow.extraField(page);
-        const extraValue = rejected && flow.path === "/submit" ? "B" : flow.extraValue;
+        const extraValue = invalidCity && flow.path === "/submit" ? "B" : flow.extraValue;
         await nameInput.fill(name);
         await extraInput.fill(extraValue);
         const submit = page.getByRole("button", { name: flow.submit, exact: true });
@@ -118,7 +119,7 @@ for (const { width, height, isMobile, status, error } of [
           await submit.click();
           await page.getByText(flow.success).waitFor();
           assert.equal(requests.length, 2);
-          assert.equal(requests[0].payload.city, flow.path === "/submit" ? "B" : "");
+          assert.equal(requests[0].payload.city, invalidCity ? (flow.path === "/submit" ? "B" : "") : "Bengaluru");
           assert.equal(requests[1].payload.city, "Bengaluru");
           assert.equal(requests[0].payload.area, "");
           assert.equal(requests[1].payload.area, "Central area");
