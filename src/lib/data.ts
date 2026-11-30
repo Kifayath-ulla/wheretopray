@@ -22,6 +22,7 @@ export interface Submission {
 
 export interface PlaceRepository {
   listPlaces(city?: string): Promise<Place[]>;
+  searchPlaceNames(query: string, limit: number, state?: string): Promise<PlaceNameMatch[]>;
   getPlace(slug: string): Promise<Place | null>;
   near(lat: number, lng: number, radiusKm: number): Promise<(Place & { distance_km: number })[]>;
   addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash?: string): Promise<Submission>;
@@ -40,6 +41,7 @@ export interface PlaceRepository {
 
 export class RateLimitError extends Error { constructor() { super("rate_limited"); } }
 export interface CityCount { state: string; city: string; n: number }
+type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city">;
 export const citySlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
 /** Revalidation window for cached place reads. Admin changes also trigger revalidateTag("places") for instant refresh. */
 export const PLACES_TTL = 60;
@@ -88,6 +90,22 @@ class JsonRepository implements PlaceRepository {
   async listPlaces(city?: string) {
     const all = await this.all();
     return city ? all.filter((p) => p.city.toLowerCase() === city.toLowerCase()) : all;
+  }
+  async searchPlaceNames(query: string, limit: number, state?: string) {
+    const term = query.toLowerCase();
+    function rank(name: string) {
+      const value = name.toLowerCase();
+      if (value === term) return 0;
+      if (value.startsWith(term)) return 1;
+      return value.includes(term) ? 2 : 3;
+    }
+    return (await this.all())
+      .filter((p) => p.status === "verified" && (!state || p.state === state))
+      .map((place) => ({ place, rank: Math.min(rank(place.name), rank(place.name_local ?? "")) }))
+      .filter((match) => match.rank < 3)
+      .sort((a, b) => a.rank - b.rank || a.place.name.localeCompare(b.place.name) || a.place.slug.localeCompare(b.place.slug))
+      .slice(0, limit)
+      .map(({ place }) => place);
   }
   async getPlace(slug: string) {
     return (await this.all()).find((p) => p.slug === slug) ?? null;
@@ -183,6 +201,27 @@ class SupabaseRepository implements PlaceRepository {
   async listPlaces(city?: string) {
     const f = city ? `&city=eq.${encodeURIComponent(city)}` : "";
     return this.paged<Place>(`places?select=${PLACE_COLS}&status=eq.verified${f}&order=name.asc`);
+  }
+  async searchPlaceNames(query: string, limit: number, state?: string) {
+    const pattern = query.replace(/[.*+?^$(){}|[\]\\]/g, "\\$&");
+    const ranked = await Promise.all([`^${pattern}$`, `^${pattern}`, pattern].map((term) => {
+      const quoted = '"' + term.replace(/[\\"]/g, "\\$&") + '"';
+      const params = new URLSearchParams({
+        select: "slug,name,name_local,city",
+        status: "eq.verified",
+        or: `(name.imatch.${quoted},name_local.imatch.${quoted})`,
+        order: "name.asc,slug.asc",
+        limit: String(limit),
+      });
+      if (state) params.set("state", `eq.${state}`);
+      return this.get<PlaceNameMatch>(`places?${params}`);
+    }));
+    const matches = new Map<string, PlaceNameMatch>();
+    for (const place of ranked.flat()) {
+      if (!matches.has(place.slug)) matches.set(place.slug, place);
+      if (matches.size >= limit) break;
+    }
+    return [...matches.values()];
   }
   async getPlace(slug: string) {
     const r = await this.get<Place>(`places?select=${PLACE_COLS}&status=eq.verified&slug=eq.${encodeURIComponent(slug)}&limit=1`);

@@ -4,15 +4,27 @@ import { repo, citySlug, type CityCount } from "@/lib/data";
 
 export const revalidate = 60;
 export const metadata: Metadata = { title: "Directory of mosques, dargahs and prayer rooms in India", description: "Browse mosques, dargahs, idgahs, musallas and prayer rooms by state and city across India." };
+const PLACE_RESULT_LIMIT = 50;
 
-export default async function Directory({ searchParams }: { searchParams: Promise<{ state?: string; q?: string }> }) {
+export default async function Directory({ searchParams }: { searchParams: Promise<{ state?: string; q?: string | string[] }> }) {
   const sp = await searchParams;
-  const cities = (await repo.cities()).filter((c) => c.city && c.city !== "Unknown");
+  const search = (Array.isArray(sp.q) ? sp.q[0] : sp.q) ?? "";
+  const query = search.trim().toLowerCase();
+  const [allCities, placeMatches] = await Promise.all([
+    repo.cities(),
+    query ? repo.searchPlaceNames(query, PLACE_RESULT_LIMIT + 1, sp.state) : [],
+  ]);
+  const cities = allCities.filter((c) => c.city && c.city !== "Unknown");
   const byState = new Map<string, CityCount[]>();
   for (const c of cities) byState.set(c.state || "Other", [...(byState.get(c.state || "Other") ?? []), c]);
   const states = [...byState.entries()].map(([s, cs]) => ({ s, cs: cs.sort((a, b) => b.n - a.n), n: cs.reduce((x, c) => x + c.n, 0) })).sort((a, b) => b.n - a.n);
   const total = states.reduce((x, s) => x + s.n, 0);
-  const shown = sp.state ? states.filter((s) => s.s === sp.state) : states;
+  const selectedStates = sp.state ? states.filter(({ s }) => s === sp.state) : states;
+  const searchResults = query ? selectedStates.flatMap(({ s, cs }) => {
+    const matches = s.toLowerCase().includes(query) ? cs : cs.filter(({ city }) => city.toLowerCase().includes(query));
+    return matches.length ? [{ s, cs: matches }] : [];
+  }) : [];
+  const cityGroups = query ? searchResults : sp.state ? selectedStates : [];
   const bengaluru = cities.find((c) => /bengaluru|bangalore/i.test(c.city));
   return (
     <main className="mx-auto max-w-4xl px-4 pb-10 pt-6">
@@ -20,7 +32,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       <form action="/directory" className="mt-4">
         <label className="relative block">
           <span className="sr-only">Search directory</span>
-          <input name="q" defaultValue={sp.q ?? ""} placeholder={`Search ${total.toLocaleString("en-IN")} places`} className="h-14 w-full rounded-2xl border border-hairline bg-surface px-4 text-base" />
+          <input name="q" defaultValue={search} placeholder={`Search ${total.toLocaleString("en-IN")} places`} className="h-14 w-full rounded-2xl border border-hairline bg-surface px-4 text-base" />
         </label>
       </form>
       {bengaluru && (
@@ -36,29 +48,59 @@ export default async function Directory({ searchParams }: { searchParams: Promis
         <span><span className="block font-semibold">Help map your area</span><span className="block text-sm text-ink-2">Add places, share timings, or volunteer</span></span>
         <span className="font-semibold text-accent-text">Contribute ›</span>
       </Link>
-      <p className="mt-6 eyebrow">All India</p>
-      <ul className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface">
-        {shown.map(({ s, n }) => (
-          <li key={s} className="border-b border-hairline last:border-0">
-            <Link href={`/directory?state=${encodeURIComponent(s)}`} className="flex min-h-14 items-center justify-between px-4 text-base font-medium">
-              <span>{s}</span>
-              <span className="font-semibold text-accent-text">{n.toLocaleString("en-IN")}</span>
-            </Link>
-          </li>
-        ))}
-      </ul>
-      {sp.state && shown[0] && (
-        <section className="mt-6">
+      {query ? (
+        <>
+          <p className="mt-6 eyebrow">Search results</p>
+          {!cityGroups.length && !placeMatches.length && <p className="mt-2 text-sm text-ink-2">No matching cities, states, or places.</p>}
+        </>
+      ) : (
+        <>
+          <p className="mt-6 eyebrow">All India</p>
+          <ul className="mt-2 overflow-hidden rounded-2xl border border-hairline bg-surface">
+            {selectedStates.map(({ s, n }) => (
+              <li key={s} className="border-b border-hairline last:border-0">
+                <Link href={`/directory?state=${encodeURIComponent(s)}`} className="flex min-h-14 items-center justify-between px-4 text-base font-medium">
+                  <span>{s}</span>
+                  <span className="font-semibold text-accent-text">{n.toLocaleString("en-IN")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </>
+      )}
+      {cityGroups.map(({ s, cs }) => (
+        <section key={s} className="mt-6">
           <div className="mb-2 flex items-center justify-between">
-            <h2 className="text-lg font-semibold">{sp.state}</h2>
-            <Link href="/directory" className="text-sm font-semibold text-accent-text">All states</Link>
+            <h2 className="text-lg font-semibold">{s}</h2>
+            {!query && <Link href="/directory" className="text-sm font-semibold text-accent-text">All states</Link>}
           </div>
           <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface">
-            {shown[0].cs.map((c) => (
+            {cs.map((c) => (
               <li key={c.city} className="border-b border-hairline last:border-0">
                 <Link href={`/city/${citySlug(c.city)}`} className="flex min-h-14 items-center justify-between px-4 text-base">
                   <span>{c.city}</span>
                   <span className="text-sm font-semibold text-accent-text">{c.n.toLocaleString("en-IN")}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ))}
+      {placeMatches.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold">Matching places</h2>
+          <p className="mb-2 text-sm text-ink-2">
+            {placeMatches.length > PLACE_RESULT_LIMIT
+              ? `Showing first ${PLACE_RESULT_LIMIT} matching places.`
+              : `${placeMatches.length} matching ${placeMatches.length === 1 ? "place" : "places"}.`}
+          </p>
+          <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+            {placeMatches.slice(0, PLACE_RESULT_LIMIT).map(({ slug, name, name_local, city }) => (
+              <li key={slug} className="border-b border-hairline last:border-0">
+                <Link href={`/place/${encodeURIComponent(slug)}`} className="flex min-h-14 flex-col justify-center px-4 py-2 text-base">
+                  <span>{name}</span>
+                  {name_local && name_local !== name && <span className="text-sm text-ink-2">{name_local}</span>}
+                  {city && city !== "Unknown" && <span className="text-sm text-ink-2">{city}</span>}
                 </Link>
               </li>
             ))}
