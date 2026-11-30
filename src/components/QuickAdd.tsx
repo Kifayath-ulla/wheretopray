@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 import { confirmedPin, type QuickAddPin } from "@/lib/quickAddPin";
+import { EMPTY_ADDRESS, clearAddressDetails, mergeAddressLookup, quickAddAddress } from "@/lib/quickAddAddress";
 import PinPicker, { defaultPinCenter } from "@/components/PinPicker";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
@@ -14,11 +15,16 @@ export default function QuickAdd() {
   const tsId = useRef<string | undefined>(undefined);
   const tsToken = useRef("");
   const locationRequest = useRef(0);
+  const pinLookupTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  const cityInput = useRef<HTMLInputElement>(null);
   const attempt = useRef<{ key: string; payload: Record<string, string> } | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geoMsg, setGeoMsg] = useState("Getting your location...");
-  const [addr, setAddr] = useState({ address: "", area: "", city: "", state: "" });
+  const [automaticAddress, setAutomaticAddress] = useState(EMPTY_ADDRESS);
+  const [pinLookupPending, setPinLookupPending] = useState(false);
+  const [editedAddress, setEditedAddress] = useState<Partial<typeof EMPTY_ADDRESS>>({});
+  const addr = quickAddAddress(automaticAddress, editedAddress);
   const [name, setName] = useState("");
   const [type, setType] = useState("mosque");
   const [women, setWomen] = useState(false);
@@ -37,20 +43,31 @@ export default function QuickAdd() {
 
   async function reverse(lat: number, lng: number, request: number) {
     try {
-      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, { headers: { "accept-language": "en" } });
-      const a = (await r.json()).address ?? {};
-      if (request !== locationRequest.current) return;
-      setAddr({
+      const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${lat}&lon=${lng}`, {
+        headers: { "accept-language": "en" }, signal: AbortSignal.timeout(5000),
+      });
+      if (!r.ok) return;
+      const { address: a } = await r.json();
+      if (!a || request !== locationRequest.current) return;
+      const next = {
         address: [a.house_number, a.road].filter(Boolean).join(" "),
         area: a.suburb || a.neighbourhood || a.quarter || a.village || "",
         city: a.city || a.town || a.county || a.state_district || "",
         state: a.state || "",
-      });
+      };
+      setAutomaticAddress((previous) => mergeAddressLookup(previous, next));
     } catch { /* address stays editable */ }
+    finally { if (request === locationRequest.current) setPinLookupPending(false); }
+  }
+
+  function invalidateLocationRequest() {
+    clearTimeout(pinLookupTimer.current);
+    return ++locationRequest.current;
   }
 
   function locate(userInitiated = false) {
-    const request = ++locationRequest.current;
+    const request = invalidateLocationRequest();
+    setPinLookupPending(false);
     if (!navigator.geolocation) {
       setGeoMsg("Your browser has no location.");
       return;
@@ -66,6 +83,7 @@ export default function QuickAdd() {
         }
         setGeo(g);
         setPin({ lat: g.lat, lng: g.lng, source: "gps" });
+        setAutomaticAddress(EMPTY_ADDRESS);
         setGeoMsg(`Location found (accurate to about ${g.acc} m).`);
         await reverse(g.lat, g.lng, request);
       },
@@ -84,28 +102,36 @@ export default function QuickAdd() {
     setPin({ ...defaultPinCenter(), source: "seed" });
     renderTs();
     locate();
+    return () => { invalidateLocationRequest(); };
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const coordinates = confirmedPin(pin);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
-    if (!coordinates || !pin || busy) return;
+    if (!coordinates || !pin || busy || pinLookupPending) return;
+    const fallbackCity = editedAddress.city === undefined && !addr.city &&
+      pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78;
+    const city = fallbackCity ? "Bengaluru" : addr.city.trim();
+    if (city.length < 2) {
+      const details = cityInput.current?.closest("details");
+      if (details) details.open = true;
+      cityInput.current?.focus();
+      setErr("Please enter the city.");
+      return;
+    }
     if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     setErr(""); setBusy(true);
     const noteBits = ["Quick add"];
     if (geo) noteBits.push(`GPS accuracy ${geo.acc} m`);
     if (pin.source === "manual") noteBits.push("pin adjusted by user");
     const payload: Record<string, string> = {
-      name, type, ...addr, ...coordinates, country: "IN", website: hp,
+      name, type, ...addr, city, state: fallbackCity ? "Karnataka" : addr.state, ...coordinates, country: "IN", website: hp,
       women_section: women ? "yes" : "", jumuah_time: jumuah,
       notes: noteBits.join("; "),
       access: visit.access, access_notes: visit.access_notes, opening_hours: visit.opening_hours,
       authorized: visit.authorized ? "yes" : "",
     };
-    if (!payload.city && pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78) {
-      payload.city = "Bengaluru"; payload.state = "Karnataka";
-    }
     try {
       const submitted = attempt.current ??= { key: crypto.randomUUID(), payload };
       const r = await fetch("/api/submissions", {
@@ -134,6 +160,8 @@ export default function QuickAdd() {
       <button onClick={() => {
         setDone("");
         setGeo(null);
+        setAutomaticAddress(EMPTY_ADDRESS);
+        setEditedAddress({});
         setPin({ ...defaultPinCenter(), source: "seed" });
         locate();
       }} className="btn btn-primary w-full py-3.5">Add another</button>
@@ -146,7 +174,7 @@ export default function QuickAdd() {
     <form onSubmit={submit} onChange={() => { attempt.current = undefined; }} className="space-y-3">
       {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={renderTs} />}
       <button type="button" onClick={() => locate(true)} className="btn btn-primary h-14 w-full text-base">Use my current location</button>
-      <p className="text-sm text-ink-2" role="status">{geoMsg}</p>
+      <p className="text-sm text-ink-2" role="status">{pinLookupPending ? "Looking up the pin's address..." : geoMsg}</p>
       {pin && (
         <PinPicker
           value={pin}
@@ -154,8 +182,13 @@ export default function QuickAdd() {
           accuracyM={geo?.acc ?? null}
           gps={geo ? { lat: geo.lat, lng: geo.lng } : null}
           onChange={(v) => {
-            if (v.lat !== pin.lat || v.lng !== pin.lng) attempt.current = undefined;
-            locationRequest.current++;
+            if (v.lat !== pin.lat || v.lng !== pin.lng || pin.source === "seed") {
+              attempt.current = undefined;
+              const request = invalidateLocationRequest();
+              setAutomaticAddress(clearAddressDetails);
+              setPinLookupPending(true);
+              pinLookupTimer.current = setTimeout(() => { void reverse(v.lat, v.lng, request); }, 1000);
+            }
             setPin({ ...v, source: "manual" });
             setGeoMsg("");
           }}
@@ -201,16 +234,16 @@ export default function QuickAdd() {
       <details className="text-sm">
         <summary className="cursor-pointer text-gray-600 dark:text-ink-3">Address {addr.city ? `(${[addr.area, addr.city].filter(Boolean).join(", ")})` : "(enter if not filled in)"}</summary>
         <div className="mt-2 space-y-2">
-          <input value={addr.address} onChange={(e) => setAddr({ ...addr, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
-          <input value={addr.area} onChange={(e) => setAddr({ ...addr, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
-          <input value={addr.city} onChange={(e) => setAddr({ ...addr, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
+          <input value={addr.address} onChange={(e) => setEditedAddress({ ...editedAddress, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
+          <input value={addr.area} onChange={(e) => setEditedAddress({ ...editedAddress, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
+          <input ref={cityInput} value={addr.city} onChange={(e) => setEditedAddress({ ...editedAddress, city: e.target.value })} aria-label="City" placeholder="City" className={inp} />
         </div>
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div ref={tsEl} />
       {err && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{err}</p>}
       {!coordinates && <p id="quick-add-pin-required" className="text-sm text-ink-2">Use GPS or place the pin on the map before adding this place.</p>}
-      <button disabled={busy || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
+      <button disabled={busy || pinLookupPending || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
       <p className="text-center text-xs text-gray-500 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
     </form>
   );
