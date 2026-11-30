@@ -18,6 +18,7 @@ import JamaatTimingPicker from "./JamaatTimingPicker";
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-surface-2" /> });
 const RADII = [1, 2, 5, 10] as const;
 const MAX_LOADED = 6000;
+const MOBILE_BATCH_SIZE = 80;
 const ROW_H = 72;
 
 type Loc = { lat: number; lng: number; label: string; acc?: number; approx?: boolean; t?: number };
@@ -196,10 +197,23 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     </div>
   );
 
+  const mobileResultsKey = JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]]);
+  const mobileScroller = useRef<HTMLDivElement>(null);
+  const mobileScroll = useRef({ key: mobileResultsKey, needsReset: false });
+  useEffect(() => {
+    const scroll = mobileScroll.current;
+    if (scroll.key !== mobileResultsKey) {
+      scroll.key = mobileResultsKey;
+      scroll.needsReset = true;
+    }
+    if (!mobileMap && scroll.needsReset) {
+      mobileScroller.current?.scrollTo(0, 0);
+      scroll.needsReset = false;
+    }
+  }, [mobileMap, mobileResultsKey]);
+
   const listCards = (
-    <ul className="space-y-3">
-      {filtered.slice(0, 80).map((p) => <PlaceCard key={p.id} p={p} />)}
-    </ul>
+    <MobilePlaceResults key={mobileResultsKey} items={filtered} />
   );
 
   const locationSummary = me && (
@@ -238,7 +252,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     <>
       {/* Mobile list-first Explore (mockup). Single scroll; sticky search / location. */}
       <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] md:hidden ${mobileMap ? "hidden" : ""}`}>
-        <div className="sheet-scroll h-full overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]">
+        <div ref={mobileScroller} className="sheet-scroll h-full overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]">
           <div className="space-y-4 px-4 pb-8 pt-5">
             <header className="space-y-2">
               <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight">Find a place to pray, near you</h1>
@@ -388,6 +402,49 @@ function NearestJamaatCard({ jamaat, radius, places }: { jamaat: ReturnType<type
       </p>
       <JamaatTimingPicker places={places} />
     </section>
+  );
+}
+
+function MobilePlaceResults({ items }: { items: (Place & { _d?: number })[] }) {
+  const [limit, setLimit] = useState(MOBILE_BATCH_SIZE);
+  const list = useRef<HTMLUListElement>(null);
+  const firstNewIndex = useRef<number>(null);
+  const shown = Math.min(limit, items.length);
+
+  useEffect(() => {
+    const index = firstNewIndex.current;
+    if (index === null) return;
+    firstNewIndex.current = null;
+    const link = list.current?.children[index]?.querySelector("a");
+    link?.focus({ preventScroll: true });
+    link?.scrollIntoView({ block: "center" });
+  }, [limit]);
+
+  return (
+    <>
+      <ul ref={list} className="space-y-3">
+        {items.slice(0, shown).map((p) => <PlaceCard key={p.id} p={p} />)}
+      </ul>
+      {items.length > MOBILE_BATCH_SIZE && (
+        <div className="space-y-2 text-center">
+          <p className="text-sm text-ink-2" role="status">
+            Showing {shown.toLocaleString("en-IN")} of {items.length.toLocaleString("en-IN")} places
+          </p>
+          {shown < items.length && (
+            <button
+              type="button"
+              className="btn btn-secondary min-h-12 w-full text-base"
+              onClick={() => {
+                firstNewIndex.current = shown;
+                setLimit(shown + MOBILE_BATCH_SIZE);
+              }}
+            >
+              Load more places
+            </button>
+          )}
+        </div>
+      )}
+    </>
   );
 }
 
