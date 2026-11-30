@@ -36,13 +36,16 @@ const flows = [
   },
 ];
 
-for (const { width, height, isMobile, rejected } of [
+for (const { width, height, isMobile, status, error } of [
   { width: 390, height: 844, isMobile: true },
   { width: 1440, height: 900, isMobile: false },
-  { width: 1440, height: 900, isMobile: false, rejected: true },
+  { width: 1440, height: 900, isMobile: false, status: 400, error: validationMessage },
+  { width: 1440, height: 900, isMobile: false, status: 429, error: "Too many submissions." },
+  { width: 1440, height: 900, isMobile: false, status: 502, error: "Server unavailable." },
 ]) {
+  const rejected = status === 400;
   for (const flow of flows) {
-    test(`${flow.path} at ${width}px allows retry after ${rejected ? "a validation rejection" : "a disconnected POST"}`, async () => {
+    test(`${flow.path} at ${width}px allows retry after ${status ? `HTTP ${status}` : "a disconnected POST"}`, async () => {
       const context = await browser.newContext({
         baseURL,
         viewport: { width, height },
@@ -66,9 +69,9 @@ for (const { width, height, isMobile, rejected } of [
         await page.route("**/api/submissions", async (route) => {
           requests.push(route.request().postDataJSON());
           keys.push(route.request().headers()["idempotency-key"]);
-          if (rejected && requests.length === 1) {
-            await route.fulfill({ status: 400, json: { error: validationMessage } });
-          } else if (!rejected && requests.length <= 2) {
+          if (status && requests.length <= (rejected ? 1 : 2)) {
+            await route.fulfill({ status, json: { error } });
+          } else if (!status && requests.length <= 2) {
             await page.getByRole("button", { name: "Sending...", exact: true }).waitFor();
             await route.abort("internetdisconnected");
           } else {
@@ -88,7 +91,7 @@ for (const { width, height, isMobile, rejected } of [
         await nameInput.fill(name);
         await extraInput.fill(extraValue);
         const submit = page.getByRole("button", { name: flow.submit, exact: true });
-        if (rejected) {
+        if (status) {
           await submit.click();
         } else {
           const [failed] = await Promise.all([
@@ -100,7 +103,7 @@ for (const { width, height, isMobile, rejected } of [
           assert.match(failed.failure().errorText, /ERR_INTERNET_DISCONNECTED/);
         }
 
-        const alert = page.getByText(rejected ? validationMessage : retryMessage, { exact: true });
+        const alert = page.getByText(error ?? retryMessage, { exact: true });
         await alert.waitFor({ timeout: 2500 });
         assert.ok(await submit.isEnabled());
         assert.equal(await nameInput.inputValue(), name);
@@ -123,12 +126,12 @@ for (const { width, height, isMobile, rejected } of [
           return;
         }
 
-        await Promise.all([
-          page.waitForEvent("requestfailed", {
+        const response = status
+          ? page.waitForResponse((response) => response.url().endsWith("/api/submissions") && response.status() === status)
+          : page.waitForEvent("requestfailed", {
             predicate: (request) => request.url().endsWith("/api/submissions"),
-          }),
-          submit.click(),
-        ]);
+          });
+        await Promise.all([response, submit.click()]);
         await alert.waitFor();
         assert.equal(requests.length, 2);
         assert.equal(requests[1].payload.name, name);
