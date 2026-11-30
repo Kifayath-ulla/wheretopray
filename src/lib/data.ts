@@ -25,7 +25,7 @@ export interface PlaceRepository {
   searchPlaceNames(query: string, limit: number, state?: string): Promise<PlaceNameMatch[]>;
   getPlace(slug: string): Promise<Place | null>;
   near(lat: number, lng: number, radiusKm: number): Promise<(Place & { distance_km: number })[]>;
-  addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash?: string): Promise<Submission>;
+  addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash?: string, submissionId?: string): Promise<Submission>;
   /** Returns null when the admin token is not valid. */
   listSubmissions(token: string): Promise<Submission[] | null>;
   /** Returns "unauthorized" when the admin token is not valid. */
@@ -72,6 +72,7 @@ function mergeSubmittedJamaat(payload: Submission["payload"], existing?: Place["
 
 class JsonRepository implements PlaceRepository {
   private base: Place[] | null = null;
+  private queueMutation: Promise<unknown> = Promise.resolve();
   /** Imported places plus approved community submissions (new places added, fixes applied). */
   private async all(): Promise<Place[]> {
     if (!this.base) this.base = JSON.parse(await fs.readFile(path.join(DATA, "places.json"), "utf8")) as Place[];
@@ -164,12 +165,21 @@ class JsonRepository implements PlaceRepository {
     await fs.mkdir(path.dirname(QUEUE), { recursive: true });
     await fs.writeFile(QUEUE, JSON.stringify(q, null, 2));
   }
-  async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">) {
-    const q = await this.readQueue();
-    const sub: Submission = { ...s, id: randomUUID(), status: "pending", created_at: new Date().toISOString() };
-    q.push(sub);
-    await this.writeQueue(q);
-    return sub;
+  private mutateQueue<T>(mutate: () => Promise<T>): Promise<T> {
+    const result = this.queueMutation.then(mutate);
+    this.queueMutation = result.catch(() => {});
+    return result;
+  }
+  async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, _ipHash?: string, submissionId = randomUUID()) {
+    return this.mutateQueue(async () => {
+      const q = await this.readQueue();
+      const existing = q.find((item) => item.id === submissionId);
+      if (existing) return existing;
+      const sub: Submission = { ...s, id: submissionId, status: "pending", created_at: new Date().toISOString() };
+      q.push(sub);
+      await this.writeQueue(q);
+      return sub;
+    });
   }
   async listSubmissions(token: string) {
     if (!isAdmin(token)) return null;
@@ -177,18 +187,20 @@ class JsonRepository implements PlaceRepository {
   }
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!isAdmin(token)) return "unauthorized" as const;
-    const q = await this.readQueue();
-    const index = q.findIndex((x) => x.id === id);
-    const s = q[index];
-    if (!s) return null;
-    s.status = status;
-    if (status === "approved" && s.kind === "fix") {
-      // Approved corrections replay in queue order; the latest approval goes last.
-      q.splice(index, 1);
-      q.push(s);
-    }
-    await this.writeQueue(q);
-    return s;
+    return this.mutateQueue(async () => {
+      const q = await this.readQueue();
+      const index = q.findIndex((x) => x.id === id);
+      const s = q[index];
+      if (!s) return null;
+      s.status = status;
+      if (status === "approved" && s.kind === "fix") {
+        // Approved corrections replay in queue order; the latest approval goes last.
+        q.splice(index, 1);
+        q.push(s);
+      }
+      await this.writeQueue(q);
+      return s;
+    });
   }
 }
 
@@ -290,9 +302,9 @@ class SupabaseRepository implements PlaceRepository {
     const d = res.data as Place | null;
     return d && d.id ? d : null;
   }
-  async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash = "") {
+  async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash = "", submissionId?: string) {
     // Server-only RPC: it checks the server-held admin token, applies the per-IP rate limit and inserts.
-    const res = await this.rpc("server_submit", { p_token: process.env.ADMIN_TOKEN ?? "", p_ip_hash: ipHash, p_kind: s.kind, p_place_id: s.place_id ?? null, p_payload: s.payload, p_max: 5 });
+    const res = await this.rpc("server_submit", { p_token: process.env.ADMIN_TOKEN ?? "", p_ip_hash: ipHash, p_kind: s.kind, p_place_id: s.place_id ?? null, p_payload: s.payload, p_max: 5, p_id: submissionId });
     if ("unauthorized" in res) throw new Error("server_submit unauthorized: check ADMIN_TOKEN");
     return { ...s, id: String(res.data), status: "pending" as const, created_at: new Date().toISOString() };
   }

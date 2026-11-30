@@ -14,6 +14,7 @@ export default function QuickAdd() {
   const tsId = useRef<string | undefined>(undefined);
   const tsToken = useRef("");
   const locationRequest = useRef(0);
+  const submissionKey = useRef<string | undefined>(undefined);
   const [geo, setGeo] = useState<Geo | null>(null);
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geoMsg, setGeoMsg] = useState("Getting your location...");
@@ -29,7 +30,7 @@ export default function QuickAdd() {
   const [err, setErr] = useState("");
 
   function renderTs() {
-    const t = (window as unknown as { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string } }).turnstile;
+    const t = window.turnstile;
     if (!TS_KEY || !tsEl.current || !t || tsId.current) return;
     tsId.current = t.render(tsEl.current, { sitekey: TS_KEY, callback: (v: string) => { tsToken.current = v; } });
   }
@@ -86,6 +87,7 @@ export default function QuickAdd() {
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (!coordinates || !pin || busy) return;
+    if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     setErr(""); setBusy(true);
     const noteBits = ["Quick add"];
     if (geo) noteBits.push(`GPS accuracy ${geo.acc} m`);
@@ -101,16 +103,23 @@ export default function QuickAdd() {
       payload.city = "Bengaluru"; payload.state = "Karnataka";
     }
     try {
+      const key = submissionKey.current ??= crypto.randomUUID();
       const r = await fetch("/api/submissions", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: { "content-type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
-      if (r.ok) { setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now(); }
-      else setErr((await r.json().catch(() => ({}))).error ?? "Something went wrong. Please try again.");
+      if (r.ok) {
+        submissionKey.current = undefined;
+        if (tsId.current) window.turnstile?.remove(tsId.current);
+        tsId.current = undefined;
+        setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now();
+      } else setErr((await r.json().catch(() => ({}))).error ?? "Something went wrong. Please try again.");
     } catch {
       setErr("Could not send your submission. Check your connection and try again.");
     } finally {
+      tsToken.current = "";
+      if (tsId.current) window.turnstile?.reset(tsId.current);
       setBusy(false);
     }
   }
@@ -131,7 +140,7 @@ export default function QuickAdd() {
   const inp = "w-full h-12 px-4 text-base";
   return (
     <form onSubmit={submit} className="space-y-3">
-      {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onLoad={renderTs} />}
+      {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onReady={renderTs} />}
       <button type="button" onClick={locate} className="btn btn-primary h-14 w-full text-base">Use my current location</button>
       <p className="text-sm text-ink-2" role="status">{geoMsg}</p>
       {pin && (

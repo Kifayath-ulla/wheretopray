@@ -51,12 +51,14 @@ for (const { width, height, isMobile } of [
       const page = await context.newPage();
       page.setDefaultTimeout(8000);
       const requests = [];
+      const keys = [];
       try {
         await page.route("https://nominatim.openstreetmap.org/reverse?*", (route) =>
           route.fulfill({ json: { address: { city: "Bengaluru", state: "Karnataka" } } }),
         );
         await page.route("**/api/submissions", async (route) => {
           requests.push(route.request().postDataJSON());
+          keys.push(route.request().headers()["idempotency-key"]);
           if (requests.length === 1) {
             await page.getByRole("button", { name: "Sending...", exact: true }).waitFor();
             await route.abort("internetdisconnected");
@@ -91,6 +93,8 @@ for (const { width, height, isMobile } of [
         assert.equal(requests[1].payload.name, name);
         assert.equal(requests[1].payload[flow.extraKey], flow.extraValue);
         assert.deepEqual(requests[1].payload, requests[0].payload);
+        assert.match(keys[0], /^[a-f0-9-]{36}$/);
+        assert.equal(keys[1], keys[0]);
       } finally {
         await context.close();
       }

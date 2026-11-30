@@ -4,7 +4,7 @@ import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
+declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void; remove: (id: string) => void } } }
 
 export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -14,6 +14,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
   const [geoMsg, setGeoMsg] = useState("");
   const issueId = useId();
   const started = useRef(Date.now());
+  const submissionKey = useRef<string | undefined>(undefined);
   const tsEl = useRef<HTMLDivElement>(null);
   const tsToken = useRef("");
   const tsId = useRef<string | undefined>(undefined);
@@ -64,20 +65,24 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
     setErr("");
     setBusy(true);
     try {
+      const key = submissionKey.current ??= crypto.randomUUID();
       const res = await fetch("/api/submissions", {
-        method: "POST", headers: { "content-type": "application/json" },
+        method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": key },
         body: JSON.stringify({ kind, place_id: placeId, payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
-      if (res.ok) setDone(true);
-      else {
-        setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
-        if (TS_KEY) { window.turnstile?.reset(tsId.current); tsToken.current = ""; }
+      if (res.ok) {
+        submissionKey.current = undefined;
+        setDone(true);
+        return;
       }
+      setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
     } catch {
       setErr("Could not send your submission. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
+    tsToken.current = "";
+    if (tsId.current) window.turnstile?.reset(tsId.current);
   }
 
   if (done) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
