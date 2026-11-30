@@ -278,8 +278,12 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
             {listCards}
             <GoogleLookup bbox={view} q={q} />
             <p className="pt-2 text-center text-sm">
-              <Link href="/bengaluru/gaps" className="font-medium text-accent-text">See coverage gaps</Link>
-              {" · "}
+              {city === "Bengaluru" && (
+                <>
+                  <Link href="/bengaluru/gaps" className="font-medium text-accent-text">See coverage gaps</Link>
+                  {" · "}
+                </>
+              )}
               <Link href="/about" className="font-medium text-accent-text">About and data</Link>
             </p>
           </div>
