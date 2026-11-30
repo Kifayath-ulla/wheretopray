@@ -8,7 +8,9 @@ import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
 import { qiblaBearing } from "@/lib/qibla";
 import { pickNextJamaat, fmtClock } from "@/lib/jamaatPick";
 const GoogleLookup = dynamic(() => import("./GoogleLookup"), { ssr: false });
-import { IconDirections, IconFilter, IconLocate, IconMap, IconPhone, IconPin, IconSearch } from "./ui/Icons";
+import { IconFilter, IconLocate, IconMap, IconPhone, IconPin, IconSearch } from "./ui/Icons";
+import GoogleDirections from "./GoogleDirections";
+import { googleDirectionsUrl } from "@/lib/directions";
 import { mapLinks, QUALITY_NOTE, SHORT_NOTE } from "@/lib/maplinks";
 import { TYPE_COLOR, TYPE_LABEL, fmtDistance } from "@/lib/typeStyle";
 
@@ -18,11 +20,6 @@ const MAX_LOADED = 6000;
 const ROW_H = 72;
 
 type Loc = { lat: number; lng: number; label: string; acc?: number; approx?: boolean; t?: number };
-
-export function directionsLinks(p: { lat: number; lng: number; name: string }) {
-  const l = mapLinks(p);
-  return { google: l.googleDir, apple: l.appleDir };
-}
 
 function telHref(phone?: string | null) {
   if (!phone || !/^[+\d][\d\s()-]{4,20}$/.test(phone)) return null;
@@ -322,7 +319,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
         <div className="absolute inset-0">
           <PlaceMap places={filtered} center={center} me={me ? [me.lat, me.lng] : null} meAcc={me?.acc} radiusKm={me ? radius : undefined} onMoveEnd={onMoveEnd} selected={selected} onSelect={select} />
         </div>
-        <BottomSheet snap={snap} onSnap={setSnap}>
+        <BottomSheet snap={snap} onSnap={setSnap} roomForSelection={!!selected}>
           <div data-sheet-chrome className="shrink-0 space-y-2.5 border-b border-hairline px-4 pb-2.5 pt-0.5 md:max-h-[max(60%,calc(100%_-_16rem))] md:space-y-3 md:overflow-y-auto md:overscroll-y-contain md:pt-4">
             <div className="flex gap-2">
               <label className="relative min-w-0 flex-1">
@@ -342,14 +339,11 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               </div>
             </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col">
-            {selected && (
-              <div className="shrink-0 border-b border-hairline px-4 py-3">
-                <Selected p={selected} onClose={() => setSelSlug(null)} />
-              </div>
-            )}
-            <VirtualList items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug} header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />} />
-          </div>
+          <VirtualList
+            items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug}
+            selectedCard={selected && <Selected p={selected} onClose={() => setSelSlug(null)} />}
+            header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />}
+          />
         </BottomSheet>
       </div>
     </>
@@ -363,7 +357,6 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
     const how = pick.reachableWalk ? `~${pick.walkMin} min walk` : `~${pick.driveMin} min drive`;
     const title = friday && pick.slot.kind === "jumuah" ? "Best for Jumu'ah" : "Next jamaat you can reach";
     const tel = telHref(p.phone);
-    const dir = mapLinks(p).googleDir;
     return (
       <section className="rounded-2xl border border-accent/25 bg-accent-soft p-4" data-testid="nearest-jamaat">
         <p className="text-xs font-semibold uppercase tracking-wide text-accent-text">{title}</p>
@@ -377,7 +370,7 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
           {p.parking && <span className="chip gap-1 text-xs text-accent-text">Parking</span>}
         </div>
         <div className="mt-3 flex gap-2">
-          <a href={dir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 flex-1 text-sm"><IconDirections className="h-4 w-4" /> Directions</a>
+          <GoogleDirections place={p} className="btn btn-primary min-h-12 flex-1 text-center text-sm" icon />
           {tel ? <a href={tel} className="btn btn-secondary h-12 px-4 text-sm"><IconPhone className="h-4 w-4" /> Call</a> : <Link href={`/place/${p.slug}`} className="btn btn-secondary h-12 px-4 text-sm">Details</Link>}
         </div>
         <p className="mt-2 text-xs text-ink-3">Community-reported jamaat time. Confirm locally. Travel time is an estimate.</p>
@@ -398,7 +391,6 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
 }
 
 function PlaceCard({ p }: { p: Place & { _d?: number } }) {
-  const dir = mapLinks(p).googleDir;
   const tel = telHref(p.phone);
   return (
     <li className="rounded-2xl border border-hairline bg-surface p-4 shadow-soft">
@@ -416,7 +408,7 @@ function PlaceCard({ p }: { p: Place & { _d?: number } }) {
         {p.parking === true && <span className="inline-flex min-h-9 items-center rounded-full bg-accent-soft px-2.5 text-xs font-medium text-accent-text">Parking</span>}
       </div>
       <div className="mt-3 flex gap-2">
-        <a href={dir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 flex-1 text-sm"><IconDirections className="h-4 w-4" /> Directions</a>
+        <GoogleDirections place={p} className="btn btn-primary min-h-12 flex-1 text-center text-sm" icon />
         {tel ? (
           <a href={tel} className="btn btn-secondary h-12 min-w-[5.5rem] px-4 text-sm"><IconPhone className="h-4 w-4" /> Call</a>
         ) : (
@@ -428,7 +420,6 @@ function PlaceCard({ p }: { p: Place & { _d?: number } }) {
 }
 
 function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
-  const l = mapLinks(p);
   const note = p.location_quality ? QUALITY_NOTE[p.location_quality] : undefined;
   const tel = telHref(p.phone);
   return (
@@ -446,7 +437,7 @@ function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
       </div>
       {note && (p.location_quality === "approximate" || p.location_quality === "listing") && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{note}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
-        <a href={l.googleDir} target="_blank" rel="noreferrer" className="btn btn-primary h-12 px-4 text-sm">Directions</a>
+        <GoogleDirections place={p} className="btn btn-primary min-h-12 px-4 text-sm" />
         {tel && <a href={tel} className="chip min-h-12 px-4 text-sm">Call</a>}
         <Link href={`/place/${p.slug}`} className="chip min-h-12 px-4 text-sm">Details</Link>
       </div>
@@ -455,7 +446,7 @@ function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
 }
 
 const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: number }; onSelect: (slug: string) => void; active: boolean; top?: number }) {
-  const d = directionsLinks(p);
+  const apple = googleDirectionsUrl(p) ? mapLinks(p).appleDir : null;
   return (
     <li className={`flex items-center gap-3 rounded-2xl px-2 ${active ? "bg-surface-2" : ""}`} style={{ height: ROW_H, position: top == null ? undefined : "absolute", top, left: 0, right: 0 }}>
       <span className="grid h-11 w-11 shrink-0 place-items-center rounded-full" style={{ background: `${TYPE_COLOR[p.type]}1f` }} aria-hidden>
@@ -468,15 +459,15 @@ const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: 
       <div className="flex shrink-0 flex-col items-end gap-1">
         {p._d !== undefined && <span className="text-sm font-semibold text-accent-text" data-testid="distance">{fmtDistance(p._d)}</span>}
         <span className="flex gap-1.5 text-xs">
-          <a href={d.google} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-accent-soft px-3 font-medium text-accent-text" aria-label={`Google Maps directions to ${p.name}`}>Google</a>
-          <a href={d.apple} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-3 font-medium" aria-label={`Apple Maps directions to ${p.name}`}>Apple</a>
+          <GoogleDirections place={p} className="inline-flex min-h-11 max-w-28 items-center rounded-full bg-accent-soft px-2 text-center font-medium text-accent-text" />
+          {apple && <a href={apple} target="_blank" rel="noreferrer" className="inline-flex min-h-11 items-center rounded-full bg-surface-2 px-3 font-medium" aria-label={`Apple Maps directions to ${p.name}`}>Apple</a>}
         </span>
       </div>
     </li>
   );
 });
 
-function VirtualList({ items, me, radius, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
+function VirtualList({ items, me, radius, selectedCard, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; selectedCard: React.ReactNode; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -500,7 +491,10 @@ function VirtualList({ items, me, radius, header, footer, onSelect, selSlug }: {
   const slice = items.slice(start, end);
   return (
     <div ref={ref} className="sheet-scroll min-h-0 flex-1 overflow-y-auto overscroll-y-contain px-2 pb-4" data-testid="results" aria-label="Places near you">
-      <div ref={headerRef}>{header && <div className="px-2 py-3">{header}</div>}</div>
+      <div ref={headerRef}>
+        {selectedCard && <div className="border-b border-hairline px-2 py-3">{selectedCard}</div>}
+        {header && <div className="px-2 py-3">{header}</div>}
+      </div>
       <ul style={{ height: items.length * ROW_H, position: "relative" }} aria-label="Places">
         {slice.map((p, i) => (
           <Row key={p.id} p={p} onSelect={onSelect} active={p.slug === selSlug} top={(start + i) * ROW_H} />

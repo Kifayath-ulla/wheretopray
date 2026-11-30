@@ -1,10 +1,9 @@
 // Every external map link uses the stored coordinates, never a name or city search.
-export type LL = { lat: number; lng: number; name: string; google_place_id?: string | null };
+export type LL = { lat: number; lng: number; name: string };
 const c = (p: LL) => `${p.lat.toFixed(6)},${p.lng.toFixed(6)}`;
 export function mapLinks(p: LL) {
   const n = encodeURIComponent(p.name);
   return {
-    googleDir: `https://www.google.com/maps/dir/?api=1&destination=${c(p)}${p.google_place_id ? `&destination_place_id=${encodeURIComponent(p.google_place_id)}` : ""}`,
     // Drops a pin exactly on the coordinates (a name query could jump to a different, nearby listing).
     googlePin: `https://www.google.com/maps/search/?api=1&query=${c(p)}`,
     appleDir: `https://maps.apple.com/?daddr=${c(p)}&q=${n}`,

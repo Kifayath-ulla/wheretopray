@@ -16,7 +16,9 @@ import { ACCESS_LABEL } from "@/lib/types";
 import PlaceSpot from "@/components/PlaceSpotLazy";
 import { mapLinks } from "@/lib/maplinks";
 import DistanceFromMe from "@/components/DistanceFromMe";
-import { IconBack, IconChevron, IconCompass, IconDirections } from "@/components/ui/Icons";
+import { IconBack, IconChevron, IconCompass } from "@/components/ui/Icons";
+import GoogleDirections from "@/components/GoogleDirections";
+import { googleDirectionsUrl } from "@/lib/directions";
 
 export const revalidate = 60;
 export const dynamicParams = true;
@@ -42,7 +44,7 @@ export default async function PlacePage({ params }: Props) {
   const srcIds = p.source_ids ?? { [p.source]: [p.source_id] };
   const kaabaKm = Math.round(distanceKm(p.lat, p.lng, KAABA.lat, KAABA.lng));
   const color = TYPE_COLOR[p.type];
-  const ml = mapLinks(p);
+  const ml = googleDirectionsUrl(p) ? mapLinks(p) : null;
   const HM = /^([01]?\d|2[0-3]):[0-5]\d$/;
   const prefill: Record<string, string> = Object.fromEntries(Object.entries(p.iqama_times ?? {}).filter(([, v]) => HM.test(v)).map(([k, v]) => [k, v.padStart(5, "0")]));
   if (!prefill.jumuah && p.jumuah_time && HM.test(p.jumuah_time)) prefill.jumuah = p.jumuah_time.padStart(5, "0");
@@ -64,16 +66,16 @@ export default async function PlacePage({ params }: Props) {
             <p className="mt-2 text-[15px] text-ink-2">{p.area ? `${p.area}, ` : ""}{p.city}{p.state ? `, ${p.state}` : ""}</p>
             {p.address && <p className="mt-1 text-sm text-ink-3">{p.address}</p>}
           </div>
-          <div className={`grid gap-3 ${p.phone && /^[+\d][\d\s()-]{4,20}$/.test(p.phone) ? "grid-cols-3" : "grid-cols-2"}`}>
-            <a className="btn btn-primary py-3.5 text-base" href={ml.googleDir} target="_blank" rel="noreferrer"><IconDirections /> Directions</a>
+          <div className="flex flex-wrap gap-3">
+            <GoogleDirections place={p} className="btn btn-primary min-h-12 py-3.5 text-base" icon />
             <Link className="btn btn-tinted py-3.5 text-base" href={qiblaHref}><IconCompass className="h-5 w-5" /> Qibla {qb.toFixed(0)}°</Link>
             {p.phone && /^[+\d][\d\s()-]{4,20}$/.test(p.phone) && (
               <a className="btn btn-secondary py-3.5 text-base" href={`tel:${p.phone.replace(/[^\d+]/g, "")}`}>Call</a>
             )}
           </div>
           <div className="flex flex-wrap gap-2 text-sm">
-            <a className="chip" href={ml.appleDir} target="_blank" rel="noreferrer">Apple Maps</a>
-            <a className="chip" href={ml.osmDir} target="_blank" rel="noreferrer">OpenStreetMap</a>
+            {ml && <a className="chip" href={ml.appleDir} target="_blank" rel="noreferrer">Apple Maps</a>}
+            {ml && <a className="chip" href={ml.osmDir} target="_blank" rel="noreferrer">OpenStreetMap</a>}
             {p.website && /^https?:\/\//i.test(p.website) && <a className="chip" href={p.website} target="_blank" rel="noopener noreferrer nofollow">Website</a>}
           </div>
         </div>
@@ -91,7 +93,7 @@ export default async function PlacePage({ params }: Props) {
         )}
       </section>
 
-      <PlaceSpot lat={p.lat} lng={p.lng} name={p.name} quality={p.location_quality} color={color} />
+      {ml && <PlaceSpot lat={p.lat} lng={p.lng} name={p.name} quality={p.location_quality} color={color} />}
 
       <PrayerTimes lat={p.lat} lng={p.lng} jamaat={p.iqama_times} jumuah={p.jumuah_time} />
       {hasJamaat && <JamaatConfirm placeId={p.id} placeName={p.name} confirmedAt={p.jamaat_confirmed_at} prefill={prefill} />}

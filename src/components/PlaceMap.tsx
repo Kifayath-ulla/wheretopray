@@ -4,6 +4,7 @@ import * as maplibregl from "maplibre-gl";
 import { tryMap } from "@/lib/safeMap";
 import "maplibre-gl/dist/maplibre-gl.css";
 import { useTheme } from "@/lib/theme";
+import { GOOGLE_DIRECTIONS_LABEL, googleDirectionsUrl } from "@/lib/directions";
 
 // maplibre v6 ships its worker as a separate module; we copy it to /public at build time.
 if (typeof window !== "undefined") maplibregl.setWorkerUrl("/maplibre-gl-worker.mjs");
@@ -142,8 +143,9 @@ export default function PlaceMap({ places, center, zoom = 11, me, meAcc, radiusK
       const sub = [p.area, p.city].filter(Boolean).join(", ");
       const dist = meLatR.current != null && meLngR.current != null ? fmtDistance(distanceKm(meLatR.current, meLngR.current, p.lat, p.lng)) : "";
       const subLine = [sub, dist && `${dist} away`].filter(Boolean).join(" · ");
+      const directions = googleDirectionsUrl(p);
       popup.current = new maplibregl.Popup({ offset: 12, maxWidth: "280px", closeOnClick: false, className: "wtp-pop" }).setLngLat([p.lng, p.lat])
-        .setHTML(`<div data-testid="map-popup" data-slug="${esc(p.slug)}"><div class="wtp-pop-type"><i style="background:${TYPE_COLOR[p.type] ?? TYPE_COLOR.mosque}"></i>${esc(TYPE_LABEL[p.type] ?? p.type)}</div><div class="wtp-pop-name">${esc(p.name)}</div>${subLine ? `<div class="wtp-pop-sub">${esc(subLine)}</div>` : ""}${p.location_quality === "approximate" ? `<div class="wtp-pop-warn">Approximate location</div>` : ""}<a class="wtp-pop-btn" href="/place/${encodeURIComponent(p.slug)}">View details ›</a></div>`).addTo(m);
+        .setHTML(`<div data-testid="map-popup" data-slug="${esc(p.slug)}"><div class="wtp-pop-type"><i style="background:${TYPE_COLOR[p.type] ?? TYPE_COLOR.mosque}"></i>${esc(TYPE_LABEL[p.type] ?? p.type)}</div><div class="wtp-pop-name">${esc(p.name)}</div>${subLine ? `<div class="wtp-pop-sub">${esc(subLine)}</div>` : ""}${p.location_quality === "approximate" ? `<div class="wtp-pop-warn">Approximate location</div>` : ""}<div class="flex flex-col items-start">${directions ? `<a class="wtp-pop-btn" href="${esc(directions)}" target="_blank" rel="noopener noreferrer">${GOOGLE_DIRECTIONS_LABEL}</a>` : ""}<a class="wtp-pop-btn" href="/place/${encodeURIComponent(p.slug)}">View details ›</a></div></div>`).addTo(m);
     };
     apply();
   }, [selected]);
