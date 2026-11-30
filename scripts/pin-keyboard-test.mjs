@@ -4,7 +4,7 @@ import { chromium } from 'playwright';
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3105';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 try {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
+  const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   await context.route('**/api/submissions', (route) => route.fulfill({ json: { ok: true } }));
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
@@ -16,12 +16,15 @@ try {
   await page.getByText('Pin not placed', { exact: true }).waitFor();
   assert.equal(await add.isDisabled(), true);
   await page.getByRole('button', { name: 'Zoom out', exact: true }).click();
+  await page.waitForTimeout(400);
   assert.equal(await status.textContent(), 'Pin not placed');
 
   const canvas = page.getByTestId('pin-map').locator('canvas');
   await canvas.press('ArrowRight');
   await page.getByText('Pin set', { exact: true }).waitFor();
   assert.equal(await add.isEnabled(), true);
+  await canvas.press('ArrowRight');
+  await page.waitForTimeout(400);
   if (process.env.SCREENSHOT_DIR) {
     await canvas.scrollIntoViewIfNeeded();
     await page.screenshot({ path: `${process.env.SCREENSHOT_DIR}/after.png` });
@@ -32,7 +35,9 @@ try {
     add.click(),
   ]);
   const { payload } = submission.postDataJSON();
-  assert.ok(Number(payload.lng) > 77.5946);
+  const degreesPerPan = 100 * 360 / (512 * 2 ** 17);
+  assert.ok(Math.abs(Number(payload.lng) - 77.5946 - 2 * degreesPerPan) < 0.000002,
+    `Expected both pans at zoom 17; submitted longitude ${payload.lng}`);
   assert.match(payload.notes, /pin adjusted by user/);
 
   const gps = await browser.newContext({ geolocation: { latitude: 12.98, longitude: 77.61, accuracy: 10 }, permissions: ['geolocation'] });
@@ -45,7 +50,7 @@ try {
   await gpsPage.getByText('Location found (accurate to about 12 m).', { exact: true }).waitFor();
   await gpsPage.waitForTimeout(700);
   assert.equal(await gpsPage.getByTestId('pin-status').textContent(), 'Pin set at your location');
-  console.log('PASS keyboard pan commits its coordinates; map load, zoom and GPS recenter do not commit a manual pin');
+  console.log('PASS keyboard pans commit coordinates without changing zoom; load, zoom and GPS recenter do not commit a manual pin');
 } finally {
   await browser.close();
 }
