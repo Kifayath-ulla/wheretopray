@@ -90,6 +90,10 @@ export default function PinPicker({
     };
     m.on("dragstart", () => { setDragging(true); setLift(!reduceMotion()); });
     m.on("dragend", () => { setDragging(false); setLift(false); emit(); });
+    m.on("moveend", ({ originalEvent }) => {
+      if (originalEvent instanceof KeyboardEvent && !originalEvent.shiftKey &&
+          ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"].includes(originalEvent.key)) emit();
+    });
     m.on("click", (e) => {
       m.stop();
       m.once("moveend", emit);
@@ -110,13 +114,13 @@ export default function PinPicker({
         if (!mm || !ready.current) return;
         clearInterval(t);
         const c = mm.getCenter();
-        if (Math.abs(c.lat - value.lat) < 1e-7 && Math.abs(c.lng - value.lng) < 1e-7) return;
+        if (+c.lat.toFixed(6) === value.lat && +c.lng.toFixed(6) === value.lng) return;
         mm.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(mm.getZoom(), 18) });
       }, 50);
       return () => clearInterval(t);
     }
     const c = m.getCenter();
-    if (Math.abs(c.lat - value.lat) < 1e-7 && Math.abs(c.lng - value.lng) < 1e-7) return;
+    if (+c.lat.toFixed(6) === value.lat && +c.lng.toFixed(6) === value.lng) return;
     if (reduceMotion()) {
       m.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 18) });
     } else {
