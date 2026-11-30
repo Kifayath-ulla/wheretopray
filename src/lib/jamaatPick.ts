@@ -43,7 +43,6 @@ export function slotsFor(p: Place, friday: boolean): JamaatSlot[] {
   add("asr", "Asr jamaat", iq.asr ?? iq.Asr, "jamaat");
   add("maghrib", "Maghrib jamaat", iq.maghrib ?? iq.Maghrib, "jamaat");
   add("isha", "Isha jamaat", iq.isha ?? iq.Isha, "jamaat");
-  if (!friday) add("jumuah", "Jumu'ah", p.jumuah_time ?? iq.jumuah ?? null, "jumuah");
   return out;
 }
 
