@@ -7,7 +7,8 @@ const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
 
 export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
-  const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
+  const [busy, setBusy] = useState(false);
+  const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
   const [loc, setLoc] = useState({ lat: "", lng: "", city: "", state: "", country: "IN", area: "" });
   const [geoMsg, setGeoMsg] = useState("");
@@ -52,8 +53,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (TS_KEY && !tsToken.current) { setState("error"); setErr("Please complete the captcha."); return; }
-    setState("sending");
+    if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     const payload = Object.fromEntries(new FormData(e.currentTarget).entries());
     if (kind === "fix" && prefill) {
       for (const field of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="time"][name]')) {
@@ -61,18 +61,26 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
       }
     }
     delete (payload as Record<string, unknown>)["cf-turnstile-response"];
-    const res = await fetch("/api/submissions", {
-      method: "POST", headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind, place_id: placeId, payload, started_at: started.current, turnstile: tsToken.current || undefined }),
-    });
-    if (res.ok) setState("done");
-    else {
-      setState("error"); setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
-      if (TS_KEY) { window.turnstile?.reset(tsId.current); tsToken.current = ""; }
+    setErr("");
+    setBusy(true);
+    try {
+      const res = await fetch("/api/submissions", {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind, place_id: placeId, payload, started_at: started.current, turnstile: tsToken.current || undefined }),
+      });
+      if (res.ok) setDone(true);
+      else {
+        setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
+        if (TS_KEY) { window.turnstile?.reset(tsId.current); tsToken.current = ""; }
+      }
+    } catch {
+      setErr("Could not send your submission. Check your connection and try again.");
+    } finally {
+      setBusy(false);
     }
   }
 
-  if (state === "done") return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
+  if (done) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
   const field = "w-full h-11 px-4 text-[15px]";
   const set = (k: keyof typeof loc) => (e: React.ChangeEvent<HTMLInputElement>) => setLoc({ ...loc, [k]: e.target.value });
   return (
@@ -140,8 +148,8 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
       <textarea name="notes" maxLength={1000} placeholder={timingOnly ? "Timing details (required)" : kind === "fix" ? "What should be corrected? *" : "Notes (iqama times, facilities, who runs it)"} required={kind === "fix"} defaultValue={prefill ? "Jamaat times have changed: " : undefined} className={field} rows={3} />
       <input name="contact" type="email" maxLength={120} placeholder="Your email (optional)" className={field} />
       {TS_KEY && <div ref={tsEl} />}
-      <button disabled={state === "sending"} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{state === "sending" ? "Sending..." : "Submit"}</button>
-      {state === "error" && <p className="text-sm text-red-600">{err}</p>}
+      <button disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Sending..." : "Submit"}</button>
+      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
     </form>
   );
 }

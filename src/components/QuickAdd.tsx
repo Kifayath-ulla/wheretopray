@@ -100,15 +100,19 @@ export default function QuickAdd() {
     if (!payload.city && pin.lat > 12.6 && pin.lat < 13.45 && pin.lng > 77.2 && pin.lng < 78) {
       payload.city = "Bengaluru"; payload.state = "Karnataka";
     }
-    const r = await fetch("/api/submissions", {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
-    });
-    const d = await r.json().catch(() => ({}));
-    setBusy(false);
-    if (r.ok) { setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now(); }
-    else setErr(d.error ?? "Something went wrong. Please try again.");
+    try {
+      const r = await fetch("/api/submissions", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ kind: "new_place", payload, started_at: started.current, turnstile: tsToken.current || undefined }),
+      });
+      if (r.ok) { setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now(); }
+      else setErr((await r.json().catch(() => ({}))).error ?? "Something went wrong. Please try again.");
+    } catch {
+      setErr("Could not send your submission. Check your connection and try again.");
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (done) return (
@@ -190,7 +194,7 @@ export default function QuickAdd() {
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div ref={tsEl} />
-      {err && <p className="text-sm text-red-700 dark:text-red-400">{err}</p>}
+      {err && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{err}</p>}
       {!coordinates && <p id="quick-add-pin-required" className="text-sm text-ink-2">Use GPS or place the pin on the map before adding this place.</p>}
       <button disabled={busy || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
       <p className="text-center text-xs text-gray-500 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
