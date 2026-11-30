@@ -1,10 +1,10 @@
 import Explorer from "@/components/Explorer";
-import { repo } from "@/lib/data";
+import { loadExploreCity } from "@/lib/exploreCity";
 
 export const revalidate = 60;
 
-export default async function Home() {
-  const places = await repo.listPlaces("Bengaluru");
+export default async function Home({ searchParams }: { searchParams: Promise<{ city?: string | string[] }> }) {
+  const { city, places, center, openMap } = await loadExploreCity((await searchParams).city);
   // Send only what the Explorer needs, keeping the HTML payload small.
   const slim = places.map((p) => ({
     id: p.id, slug: p.slug, name: p.name, name_local: p.name_local, type: p.type,
@@ -13,5 +13,5 @@ export default async function Home() {
     phone: p.phone, jumuah_time: p.jumuah_time, iqama_times: p.iqama_times,
     location_quality: p.location_quality,
   })) as typeof places;
-  return <Explorer places={slim} center={[77.5946, 12.9716]} />;
+  return <Explorer key={openMap ? city : ""} places={slim} center={center} city={city} openMap={openMap} />;
 }

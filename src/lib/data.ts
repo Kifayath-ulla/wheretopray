@@ -43,6 +43,12 @@ export class RateLimitError extends Error { constructor() { super("rate_limited"
 export interface CityCount { state: string; city: string; n: number }
 type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city">;
 export const citySlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
+
+export async function findCity(slug: string) {
+  const all = await repo.cities();
+  return all.filter((c) => citySlug(c.city) === slug).sort((a, b) => b.n - a.n)[0] ?? null;
+}
+
 /** Revalidation window for cached place reads. Admin changes also trigger revalidateTag("places") for instant refresh. */
 export const PLACES_TTL = 60;
 
