@@ -197,11 +197,23 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     </div>
   );
 
+  const mobileResultsKey = JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]]);
+  const mobileScroller = useRef<HTMLDivElement>(null);
+  const mobileScroll = useRef({ key: mobileResultsKey, needsReset: false });
+  useEffect(() => {
+    const scroll = mobileScroll.current;
+    if (scroll.key !== mobileResultsKey) {
+      scroll.key = mobileResultsKey;
+      scroll.needsReset = true;
+    }
+    if (!mobileMap && scroll.needsReset) {
+      mobileScroller.current?.scrollTo(0, 0);
+      scroll.needsReset = false;
+    }
+  }, [mobileMap, mobileResultsKey]);
+
   const listCards = (
-    <MobilePlaceResults
-      key={JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]])}
-      items={filtered}
-    />
+    <MobilePlaceResults key={mobileResultsKey} items={filtered} />
   );
 
   const locationSummary = me && (
@@ -240,7 +252,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     <>
       {/* Mobile list-first Explore (mockup). Single scroll; sticky search / location. */}
       <div className={`fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] md:hidden ${mobileMap ? "hidden" : ""}`}>
-        <div className="sheet-scroll h-full overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]">
+        <div ref={mobileScroller} className="sheet-scroll h-full overflow-y-auto overscroll-y-contain [-webkit-overflow-scrolling:touch]">
           <div className="space-y-4 px-4 pb-8 pt-5">
             <header className="space-y-2">
               <h1 className="text-[1.75rem] font-bold leading-tight tracking-tight">Find a place to pray, near you</h1>

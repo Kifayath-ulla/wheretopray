@@ -11,11 +11,13 @@ try {
   const mobile = await browser.newPage({
     ...devices['iPhone 12'],
     viewport: { width: 390, height: 844 },
+    geolocation: { latitude: 12.9716, longitude: 77.5946, accuracy: 10 },
+    permissions: ['geolocation'],
   });
   await mobile.route('**/api/places?*', (route) => route.fulfill({ json: [] }));
   await mobile.goto(base);
 
-  const listMode = mobile.locator('.sheet-scroll').filter({ has: mobile.getByRole('heading', { name: 'Places in Bengaluru' }) });
+  const listMode = mobile.locator('.sheet-scroll').filter({ has: mobile.getByRole('heading', { name: /^(Places in Bengaluru|Nearest to you)$/ }) });
   const totalLabel = listMode.getByText(totalText);
   await expect(totalLabel).toBeVisible();
   const total = await countOf(totalLabel);
@@ -56,6 +58,20 @@ try {
   await expect(cards).toHaveCount(80);
   await expect(loadMore).toBeVisible();
   console.log(`Mobile: reached all ${total} unique places; counts and filter reset match.`);
+
+  await listMode.getByRole('button', { name: 'Use my location' }).click();
+  const radii = listMode.getByRole('group', { name: 'Search radius' });
+  await radii.getByRole('button', { name: '10 km', exact: true }).click();
+  await loadMore.click();
+  await expect(cards).toHaveCount(160);
+  await expect(cards.nth(80).getByRole('link').first()).toBeFocused();
+  assert.ok(await listMode.evaluate((el) => el.scrollTop) > 1000, 'Start the next radius change deep in the list');
+  await radii.getByRole('button', { name: '5 km', exact: true }).click();
+  await expect(listMode.getByText(/places within 5 km$/)).toBeVisible();
+  await expect(cards).toHaveCount(80);
+  await expect(loadMore).toBeVisible();
+  await expect.poll(() => listMode.evaluate((el) => el.scrollTop)).toBe(0);
+  console.log('Mobile: changing the sticky radius control returns users to the first results.');
 
   const desktop = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   await desktop.route('**/api/places?*', (route) => route.fulfill({ json: [] }));
