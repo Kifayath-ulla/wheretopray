@@ -58,3 +58,12 @@ test("approving a new place saves provided daily times and accepts later correct
   await repo.setSubmissionStatus(token, fix.id, "approved");
   assert.deepEqual((await repo.getPlace(slug))?.iqama_times, { fajr: "05:45", isha: "20:15" });
 });
+
+test("conflicting timing reports are applied in approval order, not filing order", async () => {
+  const older = await repo.addSubmission({ kind: "fix", place_id: "fixture", payload: { jamaat_asr: "16:40" } });
+  const newer = await repo.addSubmission({ kind: "fix", place_id: "fixture", payload: { jamaat_asr: "16:50" } });
+  await repo.setSubmissionStatus(token, newer.id, "approved");
+  assert.equal((await repo.getPlace("fixture"))?.iqama_times?.asr, "16:50");
+  await repo.setSubmissionStatus(token, older.id, "approved");
+  assert.equal((await repo.getPlace("fixture"))?.iqama_times?.asr, "16:40");
+});

@@ -178,9 +178,15 @@ class JsonRepository implements PlaceRepository {
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!isAdmin(token)) return "unauthorized" as const;
     const q = await this.readQueue();
-    const s = q.find((x) => x.id === id);
+    const index = q.findIndex((x) => x.id === id);
+    const s = q[index];
     if (!s) return null;
     s.status = status;
+    if (status === "approved" && s.kind === "fix") {
+      // Approved corrections replay in queue order; the latest approval goes last.
+      q.splice(index, 1);
+      q.push(s);
+    }
     await this.writeQueue(q);
     return s;
   }
