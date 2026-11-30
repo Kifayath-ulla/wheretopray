@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState } from "react";
 import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 
@@ -11,6 +11,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
   const [err, setErr] = useState("");
   const [loc, setLoc] = useState({ lat: "", lng: "", city: "", state: "", country: "IN", area: "" });
   const [geoMsg, setGeoMsg] = useState("");
+  const issueId = useId();
   const started = useRef(Date.now());
   const tsEl = useRef<HTMLDivElement>(null);
   const tsToken = useRef("");
@@ -105,9 +106,12 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
       ) : (
         <>
           <p className="text-sm text-gray-600">Reporting a fix for <b>{placeName}</b></p>
-          <select name="issue" className={field} defaultValue={prefill ? "Timings" : undefined}>
-            <option>Wrong name</option><option>Wrong location</option><option>Wrong type</option><option>Timings</option><option>Facilities</option><option>Permanently closed</option><option>Other</option>
-          </select>
+          <div className="space-y-1.5">
+            <label htmlFor={issueId} className="block text-sm font-medium text-ink-2">What needs correcting?</label>
+            <select id={issueId} name="issue" className={field} defaultValue={prefill ? "Timings" : undefined}>
+              <option>Wrong name</option><option>Wrong location</option><option>Wrong type</option><option>Timings</option><option>Facilities</option><option>Permanently closed</option><option>Other</option>
+            </select>
+          </div>
           <input name="name" maxLength={150} placeholder="Corrected name (optional)" className={field} />
           <input name="address" maxLength={500} placeholder="Corrected address (optional)" className={field} />
           <div className="flex gap-2"><input name="lat" inputMode="decimal" placeholder="Corrected latitude" className={field} /><input name="lng" inputMode="decimal" placeholder="Corrected longitude" className={field} /></div>
