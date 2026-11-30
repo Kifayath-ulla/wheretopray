@@ -27,12 +27,14 @@ function circlePoly(lat: number, lng: number, meters: number): GeoJSON.Feature {
 /** Fixed-center pin over a pannable MapLibre map. Best for iOS Safari touch. */
 export default function PinPicker({
   value,
+  status,
   onChange,
   accuracyM,
   gps,
 }: {
   value: PinValue;
-  onChange: (v: PinValue, meta: { userAdjusted: boolean }) => void;
+  status: string;
+  onChange: (v: PinValue) => void;
   accuracyM?: number | null;
   /** Original GPS fix, for the accuracy circle. */
   gps?: PinValue | null;
@@ -44,11 +46,9 @@ export default function PinPicker({
   const ready = useRef(false);
   const onChangeRef = useRef(onChange);
   onChangeRef.current = onChange;
-  const suppress = useRef(false);
-  const interacting = useRef(false);
+  const [mapAvailable, setMapAvailable] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [lift, setLift] = useState(false);
-  const [status, setStatus] = useState("Pin set");
 
   useEffect(() => {
     if (!el.current || map.current) return;
@@ -66,7 +66,12 @@ export default function PinPicker({
       dragRotate: false,
       pitchWithRotate: false,
       touchPitch: false,
-    }, "The map can't load on this device. Use your current location or type the address below.");
+      scrollZoom: { around: "center" },
+      touchZoomRotate: { around: "center" },
+      doubleClickZoom: false,
+      boxZoom: false,
+    }, "The map can't load on this device. Use your current location instead.");
+    setMapAvailable(m !== null);
     if (!m) return;
     map.current = m;
     m.addControl(new maplibregl.NavigationControl({ showCompass: false }), "top-right");
@@ -80,21 +85,16 @@ export default function PinPicker({
       m.getCanvasContainer().style.touchAction = "none";
     });
     const emit = () => {
-      if (suppress.current || !interacting.current) return;
       const c = m.getCenter();
-      const next = { lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) };
-      setStatus("Pin set");
-      onChangeRef.current(next, { userAdjusted: true });
+      onChangeRef.current({ lat: +c.lat.toFixed(6), lng: +c.lng.toFixed(6) });
     };
-    m.on("dragstart", () => { interacting.current = true; setDragging(true); setLift(!reduceMotion()); });
+    m.on("dragstart", () => { setDragging(true); setLift(!reduceMotion()); });
     m.on("dragend", () => { setDragging(false); setLift(false); emit(); });
-    m.on("zoomstart", () => { if (!suppress.current) interacting.current = true; });
-    m.on("zoomend", emit);
     m.on("click", (e) => {
-      interacting.current = true;
+      m.stop();
+      m.once("moveend", emit);
       if (reduceMotion()) m.jumpTo({ center: e.lngLat });
       else m.easeTo({ center: e.lngLat, duration: 280, essential: true });
-      m.once("moveend", emit);
     });
     return () => { ready.current = false; m.remove(); map.current = null; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -111,23 +111,16 @@ export default function PinPicker({
         clearInterval(t);
         const c = mm.getCenter();
         if (Math.abs(c.lat - value.lat) < 1e-7 && Math.abs(c.lng - value.lng) < 1e-7) return;
-        suppress.current = true;
-        interacting.current = false;
         mm.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(mm.getZoom(), 18) });
-        mm.once("moveend", () => { suppress.current = false; });
       }, 50);
       return () => clearInterval(t);
     }
     const c = m.getCenter();
     if (Math.abs(c.lat - value.lat) < 1e-7 && Math.abs(c.lng - value.lng) < 1e-7) return;
-    suppress.current = true;
-    interacting.current = false;
     if (reduceMotion()) {
       m.jumpTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 18) });
-      suppress.current = false;
     } else {
       m.easeTo({ center: [value.lng, value.lat], zoom: Math.max(m.getZoom(), 18), duration: 450, essential: true });
-      m.once("moveend", () => { suppress.current = false; });
     }
   }, [value.lat, value.lng]);
 
@@ -157,15 +150,13 @@ export default function PinPicker({
       src.setData({ type: "FeatureCollection", features: feat });
     };
     apply();
-    if (gps) setStatus("Pin set at your location");
     // Depend on the numbers, not the object identity.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [gps?.lat, gps?.lng, accuracyM]);
 
   function nudge(dLat: number, dLng: number) {
     const next = { lat: +(value.lat + dLat).toFixed(6), lng: +(value.lng + dLng).toFixed(6) };
-    setStatus("Pin set");
-    onChange(next, { userAdjusted: true });
+    onChange(next);
   }
 
   return (
@@ -203,9 +194,10 @@ export default function PinPicker({
             <button
               key={label}
               type="button"
+              disabled={!mapAvailable}
               onClick={() => nudge(dLat, dLng)}
               aria-label={`Move pin ${label === "N" ? "north" : label === "S" ? "south" : label === "E" ? "east" : "west"}`}
-              className="inline-flex h-12 min-w-12 items-center justify-center rounded-xl border border-hairline bg-surface text-sm font-semibold text-ink-2"
+              className="inline-flex h-12 min-w-12 items-center justify-center rounded-xl border border-hairline bg-surface text-sm font-semibold text-ink-2 disabled:opacity-50"
               data-testid={`nudge-${label.toLowerCase()}`}
             >
               {label}
