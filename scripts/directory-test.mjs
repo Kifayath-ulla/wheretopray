@@ -20,10 +20,24 @@ test("a state name query shows cities in the matching state", async () => {
   assert.match(await directory("?q=Karnataka"), cityLink);
 });
 
+test("a place name query links to the matching place, not an unrelated city or place", async () => {
+  const html = await directory("?q=%20GaFoOr%20");
+  assert.ok(/<a\b[^>]*href="\/place\/abdul-gafoor-masjid"/.test(html), "Expected a link to Abdul Gafoor Masjid");
+  assert.doesNotMatch(html, /<a\b[^>]*href="\/place\/aisha-masjid"/);
+  assert.doesNotMatch(html, cityLink);
+});
+
+test("a broad place name query shows at most 50 place links and says results were capped", async () => {
+  const html = await directory("?q=Masjid");
+  assert.equal((html.match(/<a\b[^>]*href="\/place\//g) ?? []).length, 50);
+  assert.ok(html.includes("Showing first 50 matching places."));
+});
+
 test("an unmatched query does not show unrelated states", async () => {
   const html = await directory("?q=not-a-directory-location");
   assert.doesNotMatch(html, stateLink);
   assert.doesNotMatch(html, cityLink);
+  assert.ok(html.includes("No matching cities, states, or places."));
 });
 
 test("blank queries and state browsing still work", async () => {

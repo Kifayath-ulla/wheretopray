@@ -4,12 +4,17 @@ import { repo, citySlug, type CityCount } from "@/lib/data";
 
 export const revalidate = 60;
 export const metadata: Metadata = { title: "Directory of mosques, dargahs and prayer rooms in India", description: "Browse mosques, dargahs, idgahs, musallas and prayer rooms by state and city across India." };
+const PLACE_RESULT_LIMIT = 50;
 
 export default async function Directory({ searchParams }: { searchParams: Promise<{ state?: string; q?: string | string[] }> }) {
   const sp = await searchParams;
   const search = (Array.isArray(sp.q) ? sp.q[0] : sp.q) ?? "";
   const query = search.trim().toLowerCase();
-  const cities = (await repo.cities()).filter((c) => c.city && c.city !== "Unknown");
+  const [allCities, placeMatches] = await Promise.all([
+    repo.cities(),
+    query ? repo.searchPlaceNames(query, PLACE_RESULT_LIMIT + 1, sp.state) : [],
+  ]);
+  const cities = allCities.filter((c) => c.city && c.city !== "Unknown");
   const byState = new Map<string, CityCount[]>();
   for (const c of cities) byState.set(c.state || "Other", [...(byState.get(c.state || "Other") ?? []), c]);
   const states = [...byState.entries()].map(([s, cs]) => ({ s, cs: cs.sort((a, b) => b.n - a.n), n: cs.reduce((x, c) => x + c.n, 0) })).sort((a, b) => b.n - a.n);
@@ -46,7 +51,7 @@ export default async function Directory({ searchParams }: { searchParams: Promis
       {query ? (
         <>
           <p className="mt-6 eyebrow">Search results</p>
-          {!cityGroups.length && <p className="mt-2 text-sm text-ink-2">No matching cities or states.</p>}
+          {!cityGroups.length && !placeMatches.length && <p className="mt-2 text-sm text-ink-2">No matching cities, states, or places.</p>}
         </>
       ) : (
         <>
@@ -81,6 +86,27 @@ export default async function Directory({ searchParams }: { searchParams: Promis
           </ul>
         </section>
       ))}
+      {placeMatches.length > 0 && (
+        <section className="mt-6">
+          <h2 className="text-lg font-semibold">Matching places</h2>
+          <p className="mb-2 text-sm text-ink-2">
+            {placeMatches.length > PLACE_RESULT_LIMIT
+              ? `Showing first ${PLACE_RESULT_LIMIT} matching places.`
+              : `${placeMatches.length} matching ${placeMatches.length === 1 ? "place" : "places"}.`}
+          </p>
+          <ul className="overflow-hidden rounded-2xl border border-hairline bg-surface">
+            {placeMatches.slice(0, PLACE_RESULT_LIMIT).map(({ slug, name, name_local, city }) => (
+              <li key={slug} className="border-b border-hairline last:border-0">
+                <Link href={`/place/${encodeURIComponent(slug)}`} className="flex min-h-14 flex-col justify-center px-4 py-2 text-base">
+                  <span>{name}</span>
+                  {name_local && name_local !== name && <span className="text-sm text-ink-2">{name_local}</span>}
+                  {city && city !== "Unknown" && <span className="text-sm text-ink-2">{city}</span>}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
       <p className="mt-4 text-sm text-ink-2" data-testid="total">{total.toLocaleString("en-IN")} places in {cities.length.toLocaleString("en-IN")} cities across {states.length} states and territories.</p>
     </main>
   );
