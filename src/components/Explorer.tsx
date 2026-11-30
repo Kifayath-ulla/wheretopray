@@ -13,6 +13,7 @@ import GoogleDirections from "./GoogleDirections";
 import { googleDirectionsUrl } from "@/lib/directions";
 import { mapLinks, QUALITY_NOTE, SHORT_NOTE } from "@/lib/maplinks";
 import { TYPE_COLOR, TYPE_LABEL, fmtDistance } from "@/lib/typeStyle";
+import JamaatTimingPicker from "./JamaatTimingPicker";
 
 const PlaceMap = dynamic(() => import("./PlaceMap"), { ssr: false, loading: () => <div className="h-full w-full animate-pulse bg-surface-2" /> });
 const RADII = [1, 2, 5, 10] as const;
@@ -231,7 +232,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
       )}
     </>
   );
-  const jamaatCard = me && jamaat && <NearestJamaatCard jamaat={jamaat} radius={radius} />;
+  const jamaatCard = me && jamaat && <NearestJamaatCard jamaat={jamaat} radius={radius} places={filtered} />;
 
   return (
     <>
@@ -350,7 +351,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
   );
 }
 
-function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickNextJamaat>; radius: number }) {
+function NearestJamaatCard({ jamaat, radius, places }: { jamaat: ReturnType<typeof pickNextJamaat>; radius: number; places: (Place & { _d?: number })[] }) {
   const { pick, friday, withTimes } = jamaat;
   if (pick) {
     const p = pick.place;
@@ -385,7 +386,7 @@ function NearestJamaatCard({ jamaat, radius }: { jamaat: ReturnType<typeof pickN
           ? `No community jamaat times within ${radius} km yet. Open a nearby masjid and add or confirm the timing.`
           : "No upcoming community jamaat you can still reach right now. Browse nearest places below, or add a timing."}
       </p>
-      <Link href="/add" className="mt-3 inline-flex min-h-12 items-center font-semibold text-accent-text">Add or confirm timing</Link>
+      <JamaatTimingPicker places={places} />
     </section>
   );
 }

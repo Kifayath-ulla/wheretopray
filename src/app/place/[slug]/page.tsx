@@ -5,6 +5,7 @@ import { repo } from "@/lib/data";
 import PrayerTimes from "@/components/PrayerTimes";
 import SubmissionForm from "@/components/SubmissionForm";
 import JamaatConfirm from "@/components/JamaatConfirm";
+import JamaatTimingForm from "@/components/JamaatTimingForm";
 import TimetableShare from "@/components/TimetableShare";
 import { compassPoint, qiblaBearing, KAABA } from "@/lib/qibla";
 import { distanceKm } from "@/lib/geo";
@@ -96,7 +97,13 @@ export default async function PlacePage({ params }: Props) {
       {ml && <PlaceSpot lat={p.lat} lng={p.lng} name={p.name} quality={p.location_quality} color={color} />}
 
       <PrayerTimes lat={p.lat} lng={p.lng} jamaat={p.iqama_times} jumuah={p.jumuah_time} />
-      {hasJamaat && <JamaatConfirm placeId={p.id} placeName={p.name} confirmedAt={p.jamaat_confirmed_at} prefill={prefill} />}
+      {hasJamaat ? (
+        <div id="jamaat-timings" tabIndex={-1} className="scroll-mt-24">
+          <JamaatConfirm placeId={p.id} placeName={p.name} confirmedAt={p.jamaat_confirmed_at} prefill={prefill} />
+        </div>
+      ) : (
+        <JamaatTimingForm placeId={p.id} placeName={p.name} />
+      )}
 
       <details className="card group p-5">
         <summary className="flex cursor-pointer items-center justify-between font-semibold">Share the masjid timetable <span className="text-ink-3 transition-transform group-open:rotate-90"><IconChevron /></span></summary>
