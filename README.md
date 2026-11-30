@@ -33,7 +33,7 @@ With the local app running, install Chromium with `npx playwright install chromi
 Run the app locally without Turnstile keys, then in another terminal run:
 
 ```bash
-npm install --no-save --package-lock=false playwright
+npm install --no-save playwright
 npx playwright install chromium
 node --test scripts/submission-retry-test.mjs
 ```
