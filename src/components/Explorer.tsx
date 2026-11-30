@@ -197,6 +197,13 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     </div>
   );
 
+  const listCards = (
+    <MobilePlaceResults
+      key={JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]])}
+      items={filtered}
+    />
+  );
+
   const locationSummary = me && (
     <div className="flex items-center justify-between gap-2 rounded-2xl bg-accent-soft px-3 py-2.5 text-sm">
       <span className="min-w-0 truncate">Near <b>{me.label}</b></span>
@@ -286,10 +293,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
               )}
             </div>
             {me && filtered.length === 0 && <p className="rounded-2xl bg-surface p-5 text-center text-base text-ink-2">Nothing within {radius} km. Try a bigger radius.</p>}
-            <MobilePlaceResults
-              key={JSON.stringify([dq.trim().toLowerCase(), types, area, fac, me && [me.lat, me.lng, radius]])}
-              items={filtered}
-            />
+            {listCards}
             <GoogleLookup bbox={view} q={q} />
             <p className="pt-2 text-center text-sm">
               {city === "Bengaluru" && (
