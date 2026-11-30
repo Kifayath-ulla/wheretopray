@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 
 type Snap = "peek" | "half" | "full";
 
@@ -93,7 +93,7 @@ export default function BottomSheet({ snap, onSnap, children }: { snap: Snap; on
         Visible content height = parentH - translateY. Padding-bottom mirrors the translate so the
         flex children (sticky chrome + one scroller) layout inside the visible band only.
       */}
-      <div className="flex min-h-0 flex-1 flex-col md:pb-0" style={{ paddingBottom: H ? offsets[snap] : 0 }}>
+      <div className="flex min-h-0 flex-1 flex-col pb-[var(--sheet-offset)] md:pb-0" style={{ "--sheet-offset": `${H ? offsets[snap] : 0}px` } as CSSProperties}>
         {children}
       </div>
     </aside>
