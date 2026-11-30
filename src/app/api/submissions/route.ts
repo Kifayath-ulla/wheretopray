@@ -1,9 +1,11 @@
+import { createHash } from "node:crypto";
 import { withAdmin } from "@/lib/adminGuard";
 import { NextResponse } from "next/server";
 import { repo, RateLimitError } from "@/lib/data";
 import { ipHash, validatePayload, verifyTurnstile } from "@/lib/spam";
 
 const MIN_FILL_MS = 3000;
+const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const ALLOWED = new Set(["name", "type", "address", "area", "city", "state", "country", "lat", "lng", "jumuah_time", "jamaat_fajr", "jamaat_zuhr", "jamaat_asr", "jamaat_maghrib", "jamaat_isha", "women_section", "wudu", "parking", "issue", "notes", "contact", "google_place_id", "access", "access_notes", "opening_hours", "authorized"]);
 
 export async function POST(req: Request) {
@@ -15,6 +17,8 @@ export async function POST(req: Request) {
   const raw = body.payload as Record<string, unknown>;
   // Honeypot: real users never see or fill "website". Pretend success so bots learn nothing.
   if (String(raw.website ?? "").trim()) return NextResponse.json({ ok: true, id: "ignored" });
+  const key = req.headers.get("Idempotency-Key");
+  if (key !== null && !UUID_V4.test(key)) return NextResponse.json({ error: "Invalid submission key" }, { status: 400 });
   // Time-to-submit check.
   const started = Number(body.started_at);
   if (!isFinite(started) || Date.now() - started < MIN_FILL_MS || Date.now() - started > 24 * 3600e3)
@@ -29,8 +33,19 @@ export async function POST(req: Request) {
   if (err) return NextResponse.json({ error: err }, { status: 400 });
   const placeId = body.kind === "fix" ? String(body.place_id ?? "").slice(0, 100) || null : null;
   if (body.kind === "fix" && !placeId) return NextResponse.json({ error: "Missing place" }, { status: 400 });
+  // Bind the key to the normalized submission so correcting the form makes a new submission.
+  let submissionId: string | undefined;
+  if (key) {
+    const hash = createHash("sha256")
+      .update(JSON.stringify([key.toLowerCase(), body.kind, placeId, Object.entries(payload).sort()]))
+      .digest();
+    hash[6] = (hash[6] & 0x0f) | 0x80;
+    hash[8] = (hash[8] & 0x3f) | 0x80;
+    const hex = hash.toString("hex", 0, 16);
+    submissionId = [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-");
+  }
   try {
-    const sub = await repo.addSubmission({ kind: body.kind, place_id: placeId, payload }, ipHash(req));
+    const sub = await repo.addSubmission({ kind: body.kind, place_id: placeId, payload }, ipHash(req), submissionId);
     return NextResponse.json({ ok: true, id: sub.id });
   } catch (e) {
     if (e instanceof RateLimitError) return NextResponse.json({ error: "Too many submissions from your network. Please try again in an hour." }, { status: 429 });

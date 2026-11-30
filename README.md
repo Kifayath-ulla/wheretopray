@@ -40,6 +40,8 @@ node --test scripts/submission-retry-test.mjs
 
 The test intercepts every submission; nothing is stored. Set `BASE_URL` for a non-default port or `CHROMIUM_PATH` to use an existing Chrome installation.
 
+Run `npx tsx --test scripts/submission-idempotency-test.mts` to exercise duplicate requests against an isolated local queue.
+
 ## Pages
 - `/` map (MapLibre + OSM tiles) with searchable list, type/area/facility filters, Near me
 - `/place/[slug]` place details, Aladhan prayer times, directions, report a fix

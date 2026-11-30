@@ -4,7 +4,7 @@ import Script from "next/script";
 import { PLACE_TYPES } from "@/lib/types";
 
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
-declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void } } }
+declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void; remove: (id: string) => void } } }
 
 export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
@@ -14,6 +14,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
   const [geoMsg, setGeoMsg] = useState("");
   const issueId = useId();
   const started = useRef(Date.now());
+  const attempt = useRef<{ key: string; payload: Record<string, FormDataEntryValue> } | undefined>(undefined);
   const tsEl = useRef<HTMLDivElement>(null);
   const tsToken = useRef("");
   const tsId = useRef<string | undefined>(undefined);
@@ -45,7 +46,12 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
     if (!("geolocation" in navigator)) return setGeoMsg("Location is not available in this browser.");
     setGeoMsg("Finding you...");
     navigator.geolocation.getCurrentPosition(
-      (p) => { const lat = p.coords.latitude.toFixed(6), lng = p.coords.longitude.toFixed(6); setLoc((l) => ({ ...l, lat, lng })); reverse(lat, lng); },
+      (p) => {
+        const lat = p.coords.latitude.toFixed(6), lng = p.coords.longitude.toFixed(6);
+        if (attempt.current && (attempt.current.payload.lat !== lat || attempt.current.payload.lng !== lng)) attempt.current = undefined;
+        setLoc((l) => ({ ...l, lat, lng }));
+        reverse(lat, lng);
+      },
       () => setGeoMsg("Location blocked. Type the coordinates or city instead."),
       { enableHighAccuracy: true, timeout: 12000 },
     );
@@ -64,27 +70,31 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
     setErr("");
     setBusy(true);
     try {
+      const submitted = attempt.current ??= { key: crypto.randomUUID(), payload };
       const res = await fetch("/api/submissions", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind, place_id: placeId, payload, started_at: started.current, turnstile: tsToken.current || undefined }),
+        method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": submitted.key },
+        body: JSON.stringify({ kind, place_id: placeId, payload: submitted.payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
-      if (res.ok) setDone(true);
-      else {
-        setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
-        if (TS_KEY) { window.turnstile?.reset(tsId.current); tsToken.current = ""; }
+      if (res.ok || (res.status >= 400 && res.status < 500)) attempt.current = undefined;
+      if (res.ok) {
+        setDone(true);
+        return;
       }
+      setErr((await res.json().catch(() => ({}))).error ?? "Something went wrong");
     } catch {
       setErr("Could not send your submission. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
+    tsToken.current = "";
+    if (tsId.current) window.turnstile?.reset(tsId.current);
   }
 
   if (done) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
   const field = "w-full h-11 px-4 text-[15px]";
   const set = (k: keyof typeof loc) => (e: React.ChangeEvent<HTMLInputElement>) => setLoc({ ...loc, [k]: e.target.value });
   return (
-    <form onSubmit={onSubmit} className="space-y-3">
+    <form onSubmit={onSubmit} onChange={() => { attempt.current = undefined; }} className="space-y-3">
       {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onLoad={renderTurnstile} />}
       {googlePlaceId && <input type="hidden" name="google_place_id" value={googlePlaceId} />}
       {googlePlaceId && <p className="text-xs text-gray-600">Found on Google Maps. Please type the details yourself (name, address, pin) - we only keep the Google place ID as a reference.</p>}
