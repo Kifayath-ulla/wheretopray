@@ -113,8 +113,8 @@ export default function QuickAdd() {
         headers: { "content-type": "application/json", "Idempotency-Key": submitted.key },
         body: JSON.stringify({ kind: "new_place", payload: submitted.payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
+      attempt.current = undefined;
       if (r.ok) {
-        attempt.current = undefined;
         if (tsId.current) window.turnstile?.remove(tsId.current);
         tsId.current = undefined;
         setDone(name); setName(""); setJumuah(""); setWomen(false); setVisit({ access: "", access_notes: "", opening_hours: "", authorized: false }); started.current = Date.now();

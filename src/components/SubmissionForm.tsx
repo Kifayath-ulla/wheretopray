@@ -75,8 +75,8 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
         method: "POST", headers: { "content-type": "application/json", "Idempotency-Key": submitted.key },
         body: JSON.stringify({ kind, place_id: placeId, payload: submitted.payload, started_at: started.current, turnstile: tsToken.current || undefined }),
       });
+      attempt.current = undefined;
       if (res.ok) {
-        attempt.current = undefined;
         setDone(true);
         return;
       }
