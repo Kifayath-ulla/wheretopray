@@ -9,6 +9,7 @@
     "lint": "eslint",
     "import:osm": "tsx scripts/import-osm.ts",
     "typecheck": "tsc --noEmit",
+    "test": "tsx --test src/lib/*.test.ts scripts/*-test.mts",
     "prebuild": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\"",
     "predev": "node -e \"require('fs').copyFileSync('node_modules/maplibre-gl/dist/maplibre-gl-worker.mjs','public/maplibre-gl-worker.mjs')\""
   },

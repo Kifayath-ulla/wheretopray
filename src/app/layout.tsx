@@ -4,6 +4,7 @@ import SiteFooter from "@/components/ui/SiteFooter";
 import "./globals.css";
 import { THEME_SCRIPT } from "@/lib/theme";
 import { META_DESC } from "@/lib/copy";
+import { DEFAULT_SHARE_IMAGE } from "@/lib/placeMetadata";
 
 export const metadata: Metadata = {
   metadataBase: new URL(process.env.NEXT_PUBLIC_SITE_URL || "https://wheretopray.in"),
@@ -13,8 +14,8 @@ export const metadata: Metadata = {
   applicationName: "wheretopray",
   appleWebApp: { capable: true, title: "wheretopray", statusBarStyle: "default" },
   icons: { icon: [{ url: "/icon.svg", type: "image/svg+xml" }, { url: "/icon-192.png", sizes: "192x192" }], apple: "/apple-icon.png" },
-  openGraph: { type: "website", siteName: "wheretopray", title: "wheretopray - find a place to pray near you", description: META_DESC, images: [{ url: "/og.png", width: 1200, height: 630, alt: "wheretopray - find a place to pray" }] },
-  twitter: { card: "summary_large_image", title: "wheretopray - find a place to pray near you", description: META_DESC, images: ["/og.png"] },
+  openGraph: { type: "website", siteName: "wheretopray", title: "wheretopray - find a place to pray near you", description: META_DESC, images: [DEFAULT_SHARE_IMAGE] },
+  twitter: { card: "summary_large_image", title: "wheretopray - find a place to pray near you", description: META_DESC, images: [DEFAULT_SHARE_IMAGE.url] },
 };
 export const viewport: Viewport = {
   themeColor: [{ media: "(prefers-color-scheme: light)", color: "#f5f5f7" }, { media: "(prefers-color-scheme: dark)", color: "#000000" }],

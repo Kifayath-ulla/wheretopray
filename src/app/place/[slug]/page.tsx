@@ -10,6 +10,7 @@ import { compassPoint, qiblaBearing, KAABA } from "@/lib/qibla";
 import { distanceKm } from "@/lib/geo";
 import { SOURCES } from "@/lib/sources";
 import { provenanceText } from "@/lib/trust";
+import { placeMetadata } from "@/lib/placeMetadata";
 import { TYPE_COLOR, TYPE_LABEL } from "@/lib/typeStyle";
 import { ACCESS_LABEL } from "@/lib/types";
 import PlaceSpot from "@/components/PlaceSpotLazy";
@@ -28,8 +29,7 @@ export async function generateStaticParams() {
 
 export async function generateMetadata({ params }: Props): Promise<Metadata> {
   const p = await repo.getPlace((await params).slug);
-  if (!p) return {};
-  return { title: `${p.name} - ${p.city}`, description: `${p.name}, ${p.type.replace("_", " ")} in ${p.area ? p.area + ", " : ""}${p.city}. Location, facilities and prayer times.` };
+  return p ? placeMetadata(p) : {};
 }
 
 const yesNo = (v?: boolean | null) => (v === true ? "Yes" : v === false ? "No" : "Unknown");
