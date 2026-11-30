@@ -23,7 +23,7 @@ try {
   const total = await countOf(totalLabel);
   assert.ok(total > 160, 'Use the bundled Bengaluru data to exercise multiple batches');
 
-  const cards = listMode.getByRole('listitem').filter({ has: mobile.getByRole('link', { name: 'Directions', exact: true }) });
+  const cards = listMode.getByRole('listitem').filter({ has: mobile.locator('a[href^="/place/"]') });
   const loadMore = listMode.getByRole('button', { name: 'Load more places' });
   const hrefs = () => cards.evaluateAll((items) => items.map((item) => item.querySelector('a').getAttribute('href')));
   const progress = (shown) => `Showing ${shown.toLocaleString('en-IN')} of ${total.toLocaleString('en-IN')} places`;
