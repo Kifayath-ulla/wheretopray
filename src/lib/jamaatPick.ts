@@ -80,12 +80,13 @@ export function pickNextJamaat(
     const slots = slotsFor(p, friday);
     if (!slots.length) continue;
     withTimes++;
+    const hasUpcomingDaily = !friday && slots.some((slot) => slot.kind === "jamaat" && slot.mins >= nowMin);
     const walkMin = Math.round((p._d / WALK_KMH) * 60);
     const driveMin = Math.max(3, Math.round((p._d / DRIVE_KMH) * 60));
     const upcoming: Pick[] = [];
     for (const slot of slots) {
       const leftMin = slot.mins - nowMin;
-      if (leftMin < 0) continue;
+      if (leftMin < 0 || (hasUpcomingDaily && slot.kind === "jumuah")) continue;
       upcoming.push({
         place: p as Place & { _d: number },
         slot,
