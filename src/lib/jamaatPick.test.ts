@@ -58,12 +58,12 @@ test("on Monday a drive-reachable daily jamaat is picked over a walk-reachable J
   assert.equal(pick?.reachableDrive, true);
 });
 
-test("on Monday Jumu'ah remains a fallback when all daily jamaats have ended", () => {
+test("on Monday Jumu'ah is not a fallback when all daily jamaats have ended", () => {
   const { pick } = pickNextJamaat(
     [{ ...masjid, iqama_times: { dhuhr: "11:57" }, jumuah_time: "12:40" }],
     noon,
   );
-  assert.equal(pick?.slot.kind, "jumuah");
+  assert.equal(pick, null);
 });
 
 test("a masjid with only expired or unreachable jamaats still counts as having times", () => {
