@@ -4,7 +4,7 @@ import { SupabaseRepository } from "./data";
 import { EMPTY_FILTERS, filterResults } from "./exploreResults";
 import type { Place } from "./types";
 
-const full = { id: "a", slug: "a", name: "Masjid", name_local: "مسجد", type: "mosque", lat: 19.07, lng: 72.88, city: "Mumbai", women_section: true, wudu: true, iqama_times: { asr: "16:30" } } as Place;
+const full: Place = { id: "a", slug: "a", name: "Masjid", name_local: "مسجد", type: "mosque", lat: 19.07, lng: 72.88, city: "Mumbai", state: "Maharashtra", country: "IN", source: "user", source_id: "fixture", last_verified: "2026-12-01T00:00:00Z", status: "verified", women_section: true, wudu: true, iqama_times: { asr: "16:30" } };
 const repository = () => new SupabaseRepository("https://supabase.invalid", "test-key");
 
 test("nearby projection is hydrated, preserving RPC distance/order and all search/filter details", async (t) => {
