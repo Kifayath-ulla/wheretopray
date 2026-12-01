@@ -1,80 +1,49 @@
 # wheretopray
 
-Find every place a Muslim can pray: mosques (masjid), dargahs, idgahs, musallas and prayer rooms. Starting with Bengaluru.
+Find mosques, dargahs, idgahs, musallas and prayer rooms, starting with Bengaluru. The app uses Next.js, TypeScript and Tailwind CSS, with MapLibre and OpenFreeMap tiles and on-device prayer time calculations using Adhan.
 
-## Run
+## Local development
 
 ```bash
-npm install
+npm ci
 npm run dev          # http://localhost:3000
-npm run import:osm   # refresh data/raw/osm.json from OpenStreetMap (Overpass)
-python3 scripts/fetch_overture.py   # data/raw/overture.json (Overture Places, pyarrow, anonymous S3)
-python3 scripts/merge.py   # merge OSM + Overture + Wikidata, dedupe (<75 m + name), assign areas -> data/places.json
-npm run lint && npm run typecheck && npm run build
+npm run lint
+npm run typecheck
+npm test
+npm run build
+npm start            # serve the production build locally
 ```
 
-Copy `.env.example` to `.env.local` and set `ADMIN_TOKEN` (used by `/admin`).
+No credentials are needed to browse the bundled Bengaluru data. Copy `.env.example` to `.env.local` only to configure optional integrations:
 
-To run the desktop Near me browser regression, start `npm run dev -- --port 3010`, then run:
+| Variable | Purpose |
+| --- | --- |
+| `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Use an existing Supabase/PostGIS database instead of the bundled JSON. Leave both blank to use `data/places.json` and the local moderation queue. The local queue is not durable on serverless hosts. |
+| `ADMIN_TOKEN` | Protects moderation at `/admin`. Use a strong private token for deployments, with the matching token configured in Supabase if enabled. |
+| `NEXT_PUBLIC_TURNSTILE_SITE_KEY` and `TURNSTILE_SECRET_KEY` | Optional Cloudflare Turnstile spam protection. Configure both to enable it. |
+| `RATE_LIMIT_SALT` | Optional salt for hashing IPs in the submission rate limit. Defaults to the admin token when set. |
+| `NEXT_PUBLIC_SITE_URL` | Optional base URL for canonical links and the sitemap. Defaults to `https://wheretopray.in`. |
 
-```bash
-npm install --no-save --package-lock=false playwright
-npx playwright install chromium
-node scripts/desktop-near-me-test.mjs
-```
+## Routes
 
-Set `SCREENSHOT_DIR` to save the denied-location and pincode states, or `BASE_URL` to use another dev server.
+- **Find (`/`)**: search, filters, Near me and the map.
+- **Qibla (`/qibla`)**: bearing to the Kaaba from your location.
+- **Add (`/add`)**: drop a pin and suggest a place for moderation. The old `/submit` URL redirects here.
+- **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
+- **Place details (`/place/[slug]`)**: directions, prayer times and corrections.
 
-With the local app running, install Chromium with `npx playwright install chromium` and run
-`npm run test:qibla`. Set `BASE_URL` for a non-default local port or `CHROMIUM_PATH` to use an existing Chromium.
+The site includes an installable PWA manifest, plus `/sitemap.xml` and `/robots.txt`. Directions open public Google Maps URLs built from place coordinates. They need no API key and incur zero Google spend. The app does not use or store Google Places content.
 
-### Submission retry regression
+## Data and moderation
 
-Run the app locally without Turnstile keys, then in another terminal run:
+The bundled data combines OpenStreetMap (ODbL), Overture Maps Places (CDLA-Permissive-2.0 / ODbL), Wikidata (CC0) and GeoNames (CC BY 4.0). Every record keeps `source`, `source_id` and `last_verified`. Community submissions and corrections are reviewed before publication, with a honeypot, rate limits and optional Turnstile verification.
 
-```bash
-npm install --no-save playwright
-npx playwright install chromium
-node --test scripts/submission-retry-test.mjs
-```
+To refresh source files locally, `npm run import:osm` imports OpenStreetMap data with Overpass, `python3 scripts/fetch_overture.py` fetches Overture data (requires PyArrow), and `python3 scripts/merge.py` deduplicates and writes `data/places.json`. See [the Waqf data request](docs/waqf-request.md) for sources that require formal permission.
 
-The test intercepts every submission; nothing is stored. Set `BASE_URL` for a non-default port or `CHROMIUM_PATH` to use an existing Chrome installation.
+## Optional browser regressions
 
-Run `npx tsx --test scripts/submission-idempotency-test.mts` to exercise duplicate requests against an isolated local queue.
+With the local app running, run `npx playwright install chromium` or set `CHROMIUM_PATH` to a local browser. Set `BASE_URL` to the local app URL.
 
-## Pages
-- `/` map (MapLibre + OSM tiles) with searchable list, type/area/facility filters, Near me
-- `/place/[slug]` place details, Aladhan prayer times, directions, report a fix
-- `/submit` add a place (goes to the moderation queue)
-- `/admin` moderation queue (token protected)
-- `/city/bengaluru` SEO city page, plus `/sitemap.xml`
-
-## Data
-- `data/places.json` is generated by `scripts/merge.py` from OpenStreetMap (ODbL), Overture Maps Places (CDLA-Permissive-2.0) and Wikidata (CC0). Each record keeps `sources` and `source_ids`. Google Places data is never used.
-- Approved community submissions (admin page) are merged in at read time; approved "Permanently closed" fixes hide a place.
-- Submissions are stored in `data/queue/submissions.json` (local only; not durable on serverless hosts).
-- `src/lib/data.ts` defines a `PlaceRepository` interface. Swap the JSON implementation for Supabase using `supabase/migrations/0001_places.sql` (PostGIS, `places_near()` function).
-- Never store Google Places content. Every record keeps `source`, `source_id` and `last_verified`.
-
-## Next steps
-Supabase repository, merge Overture/Foursquare OS Places/Wikidata with dedupe, WAMSI data for India, iqama times from mosque admins, PWA icons.
-
-## Optional: live "Search more on Google"
-
-The home page can show a "Search more on Google in this map area" button. It calls the Places API (New) Text Search live through `/api/google`, shows the results with Google Maps attribution, and never writes them to the database. If a visitor clicks "Suggest it", only the Google `place_id` is kept in the submission, plus whatever the visitor types. The button is hidden when no key is set.
-
-To turn it on:
-1. Go to https://console.cloud.google.com, create a project (for example `wheretopray`) and add a billing account. Google gives a monthly free credit; after that Text Search costs roughly USD 32 per 1,000 calls.
-2. APIs & Services - Library - enable **Places API (New)**.
-3. APIs & Services - Credentials - Create credentials - API key. Edit the key: under API restrictions choose "Restrict key" and select only Places API (New). Leave application restriction as "None" (the key is used server-side only and never sent to browsers), or IP-restrict it if you later use fixed egress IPs.
-4. Billing - Budgets & alerts - create a budget (for example USD 10/month) with email alerts at 50%, 90% and 100%. Optionally set a quota cap under APIs & Services - Places API (New) - Quotas (for example 300 requests/day).
-5. In Vercel: Project wheretopray - Settings - Environment Variables - add `GOOGLE_PLACES_API_KEY` (Production) and redeploy (`vercel --prod`). For local use add it to `.env.local`.
-
-The route is rate limited to 10 searches per minute per visitor and only searches when the map is zoomed in (area under about 1 degree).
-
-## Data sources added (Oct 2026)
-
-- GeoNames (CC BY 4.0), feature code MSQE for India.
-- Additional Wikidata items (CC0) that are instances of mosque or dargah in India with coordinates.
-- Both deduplicated against existing places within 75 m. Items with no existing place within 30 km are loaded as `pending` for review.
-- State Waqf board lists were checked (WAMSI, Telangana, Tamil Nadu, Uttarakhand, UP Sunni). They have no coordinates and no clear reuse licence, so they are not imported. See `docs/waqf-request.md` for the formal data request.
+- `node scripts/desktop-near-me-test.mjs` checks desktop location and pincode flows.
+- `npm run test:qibla` checks Qibla.
+- `node --test scripts/submission-retry-test.mjs` checks submission retries and the legacy redirect. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
