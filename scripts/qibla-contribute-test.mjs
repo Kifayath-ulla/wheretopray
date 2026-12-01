@@ -41,11 +41,22 @@ for (const [w, h] of [[375, 667], [390, 844], [430, 932]]) for (const theme of [
 }
 // Qibla live: simulate iOS compass heading to the bearing -> Facing Qibla
 const ctx = await b.newContext({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true, colorScheme: 'dark' });
-await ctx.addInitScript(() => { localStorage.setItem('wtp-theme', 'dark'); sessionStorage.setItem('wtp-loc', JSON.stringify({ lat: 12.97, lng: 77.59, label: 'Bengaluru' })); });
+await ctx.addInitScript(() => {
+  localStorage.setItem('wtp-theme', 'dark');
+  sessionStorage.setItem('wtp-loc', JSON.stringify({ lat: 12.97, lng: 77.59, label: 'Bengaluru' }));
+  // Deterministic iOS-style permission gate, followed by synthetic sensor data.
+  Object.defineProperty(DeviceOrientationEvent, 'requestPermission', { configurable: true, value: async () => 'granted' });
+});
 const p = await ctx.newPage();
 await p.goto(B + '/qibla', { waitUntil: 'networkidle' });
 const brg = await p.evaluate(() => parseFloat(document.querySelector('[data-testid=bearing] .text-5xl').textContent));
-await p.evaluate((hd) => { const e = new Event('deviceorientation'); Object.assign(e, { alpha: 0, webkitCompassHeading: hd }); dispatchEvent(e); }, brg);
+await p.getByRole('button', { name: 'Check compass sensor', exact: true }).click();
+await p.waitForFunction((hd) => {
+  const e = new Event('deviceorientation');
+  Object.assign(e, { alpha: 0, webkitCompassHeading: hd });
+  dispatchEvent(e);
+  return [...document.querySelectorAll('button')].some((button) => button.textContent === 'Live compass');
+}, brg);
 await p.getByRole('button', { name: 'Live compass', exact: true }).click();
 await p.waitForTimeout(400);
 const facing = await p.locator('[data-testid=facing]').count();
