@@ -31,8 +31,8 @@ const stale = { ...delhi, t: Date.now() - 60 * 60_000 };
 const bearing = (page) => page.getByTestId("bearing");
 
 for (const [link, options] of [
-  [/^Qibla 288°$/, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
-  [/^Open live compass$/, { viewport: { width: 1440, height: 900 } }],
+  [/^Open Qibla guide$/, { viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true }],
+  [/^Open Qibla guide$/, { viewport: { width: 1440, height: 900 } }],
 ]) {
   test(`place link ${link} keeps the Bengaluru bearing instead of cached Delhi`, async () => {
     await withPage(stale, async (page) => {

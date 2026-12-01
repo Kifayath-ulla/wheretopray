@@ -3,19 +3,21 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { KAABA, compassPoint, qiblaBearing } from "@/lib/qibla";
 import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
+import { compassHeading } from "@/lib/compass";
 
 type Loc = { lat: number; lng: number; label: string };
 type CachedLoc = Loc & { acc?: number; approx?: boolean; t?: number };
 type OrientEvt = DeviceOrientationEvent & { webkitCompassHeading?: number; webkitCompassAccuracy?: number };
 
-/** Live qibla compass. With a sensor the needle points at the Kaaba; without one it shows the static bearing from true north. */
+/** Static bearing first. Live mode requires a usable north-referenced sensor sample and an explicit tap. */
 export default function QiblaCompass({ initial, compact = false }: { initial?: Loc; compact?: boolean }) {
   const [loc, setLoc] = useState<Loc | null>(initial ?? null);
   const [heading, setHeading] = useState<number | null>(null);
   const [sensor, setSensor] = useState<"idle" | "needs-permission" | "on" | "none" | "denied">("idle");
+  const [listening, setListening] = useState(false);
+  const [liveEnabled, setLiveEnabled] = useState(false);
   const [msg, setMsg] = useState("");
   const [manual, setManual] = useState("");
-  const gotAbs = useRef(false);
 
   useEffect(() => {
     if (initial) return;
@@ -43,44 +45,43 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
     if (typeof window === "undefined" || !("DeviceOrientationEvent" in window)) { setSensor("none"); return; }
     const DOE = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
     if (typeof DOE.requestPermission === "function") setSensor("needs-permission"); // iOS 13+
-    else start();
-    return stop;
-    // eslint-disable-next-line react-hooks/exhaustive-deps
+    else setListening(true);
   }, []);
 
-  const onAbs = (e: Event) => {
-    const ev = e as OrientEvt;
-    if (ev.alpha == null) return;
-    gotAbs.current = true;
-    setHeading((360 - ev.alpha + screenAngle()) % 360);
-    setSensor("on");
-  };
-  const onRel = (e: Event) => {
-    const ev = e as OrientEvt;
-    if (typeof ev.webkitCompassHeading === "number") { setHeading((ev.webkitCompassHeading + screenAngle()) % 360); setSensor("on"); return; }
-    if (gotAbs.current) return;
-    if (ev.absolute && ev.alpha != null) { setHeading((360 - ev.alpha + screenAngle()) % 360); setSensor("on"); }
-  };
-  function screenAngle() { return (typeof screen !== "undefined" && screen.orientation?.angle) || 0; }
-  function start() {
+  useEffect(() => {
+    if (!listening) return;
+    const unavailable = () => { setSensor("none"); setHeading(null); setLiveEnabled(false); };
+    let timeout = window.setTimeout(unavailable, 3000);
+    const read = (e: Event, absolute: boolean) => {
+      const angle = screen.orientation?.angle ?? (window as unknown as { orientation?: number }).orientation ?? 0;
+      const value = compassHeading(e as OrientEvt, absolute, angle);
+      if (value == null) return;
+      setHeading(value);
+      setSensor("on");
+      window.clearTimeout(timeout);
+      timeout = window.setTimeout(unavailable, 3000);
+    };
+    const onAbs = (e: Event) => read(e, true);
+    const onRel = (e: Event) => read(e, false);
     window.addEventListener("deviceorientationabsolute", onAbs, true); // Android Chrome: true-north referenced
     window.addEventListener("deviceorientation", onRel, true); // iOS Safari: webkitCompassHeading
-    setTimeout(() => setSensor((s) => (s === "on" ? s : "none")), 3000);
-  }
-  function stop() {
-    window.removeEventListener("deviceorientationabsolute", onAbs, true);
-    window.removeEventListener("deviceorientation", onRel, true);
-  }
+    return () => {
+      window.clearTimeout(timeout);
+      window.removeEventListener("deviceorientationabsolute", onAbs, true);
+      window.removeEventListener("deviceorientation", onRel, true);
+    };
+  }, [listening]);
   async function enableIOS() {
     try {
       const r = await (DeviceOrientationEvent as unknown as { requestPermission: () => Promise<string> }).requestPermission();
-      if (r === "granted") { setSensor("idle"); start(); } else setSensor("denied");
+      if (r === "granted") { setSensor("idle"); setListening(true); } else setSensor("denied");
     } catch { setSensor("denied"); }
   }
   function retry() {
     const DOE = DeviceOrientationEvent as unknown as { requestPermission?: () => Promise<string> };
     if (typeof DOE.requestPermission === "function") return enableIOS();
-    setSensor("idle"); stop(); start();
+    // A sensor may start delivering samples later; listeners remain installed.
+    setSensor("none"); setListening(true);
   }
 
   function locate() {
@@ -106,7 +107,7 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
 
   const bearing = loc ? qiblaBearing(loc.lat, loc.lng) : null;
   const dist = loc ? distanceKm(loc.lat, loc.lng, KAABA.lat, KAABA.lng) : null;
-  const live = sensor === "on" && heading != null;
+  const live = liveEnabled && sensor === "on" && heading != null;
   // Live: the dial turns by -heading so N on the dial matches real north. The needle and Kaaba sit at the qibla bearing on the dial.
   const dialRot = live ? -heading! : 0;
   const off = live && bearing != null ? ((bearing - heading! + 540) % 360) - 180 : null; // -180..180, + means turn right
@@ -167,11 +168,12 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
         <>
           {msg && <p className="text-center text-sm text-ink-2" role="status">{msg}</p>}
           <div className="space-y-2 text-center text-[15px] text-ink-2" data-testid="sensor-help">
-            {sensor === "on" && !aligned && <p>Hold the phone flat. Turn until the Kaaba is under the top marker.</p>}
-            {sensor === "needs-permission" && (<><p>Tap Enable live compass so the dial follows your phone.</p><button type="button" onClick={enableIOS} className="btn btn-tinted h-12 w-full text-base">Enable live compass</button></>)}
-            {sensor === "denied" && (<><p>Live compass is off. Tap Try again and choose Allow. If nothing happens, reload the page. Or turn the phone until N matches north and face the Kaaba.</p><button type="button" onClick={retry} className="btn btn-secondary h-12 w-full text-base">Try again</button></>)}
-            {sensor === "none" && (<><p>No live compass on this device. Turn the phone until N matches north, then face the Kaaba.</p><button type="button" onClick={retry} className="btn btn-secondary h-11 w-full text-base">Try again</button></>)}
-            {sensor === "idle" && <p>Starting compass...</p>}
+            {!live && <p>Find north with a compass. Turn until N on this dial matches north, then face the Kaaba. This guide does not move with your phone.</p>}
+            {sensor === "on" && <button type="button" onClick={() => setLiveEnabled((value) => !value)} aria-pressed={live} className="btn btn-tinted min-h-12 w-full text-base">{live ? "Use static bearing" : "Live compass"}</button>}
+            {live && !aligned && <p>Hold the phone flat. Turn until the Kaaba is under the top marker.</p>}
+            {sensor === "needs-permission" && <><p>Your browser needs permission to check the compass sensor.</p><button type="button" onClick={enableIOS} className="btn btn-secondary min-h-12 w-full text-base">Check compass sensor</button></>}
+            {sensor === "denied" && <><p>Sensor permission is off. The static bearing still works.</p><button type="button" onClick={retry} className="btn btn-secondary min-h-12 w-full text-base">Check compass sensor</button></>}
+            {sensor === "none" && <p>No working compass sensor detected. Use the static bearing above.</p>}
           </div>
           {initial ? (
             <Link href="/qibla" className="btn btn-secondary h-12 w-full text-base">Use a different location</Link>
@@ -184,7 +186,7 @@ export default function QiblaCompass({ initial, compact = false }: { initial?: L
               </form>
             </>
           )}
-          {sensor === "on" && <p className="text-center text-xs text-ink-3">Keep away from metal. If it looks off, move the phone in a figure 8.</p>}
+          {live && <p className="text-center text-xs text-ink-3">Keep away from metal. If it looks off, move the phone in a figure 8.</p>}
         </>
       )}
     </div>

@@ -144,7 +144,7 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
           )}
           <fieldset className="space-y-2 rounded-xl border border-hairline p-3">
             <legend className="px-1 text-xs font-medium text-ink-2">Jamaat times here (optional, only if you know them)</legend>
-            <div className={`grid gap-2 ${timingOnly ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(["fajr", "zuhr", "asr", "maghrib", "isha"] as const).map((k) => (
                 <label key={k} className="text-xs capitalize text-ink-2">{k}<input name={`jamaat_${k}`} type="time" defaultValue={prefill?.[k] ?? ""} className="mt-0.5 h-9 w-full px-2 text-sm" /></label>
               ))}

@@ -3,7 +3,7 @@ import { notFound } from "next/navigation";
 import QiblaCompass from "@/components/QiblaLazy";
 import { repo } from "@/lib/data";
 
-export const metadata: Metadata = { title: "Qibla direction finder", description: "Live qibla compass: the great-circle direction to the Kaaba from where you are, in degrees, with distance." };
+export const metadata: Metadata = { title: "Qibla direction finder", description: "Qibla bearing from your location or a prayer place, with a live compass on devices with a working sensor." };
 
 export default async function QiblaPage({ searchParams }: { searchParams: Promise<{ place?: string | string[] }> }) {
   const { place: slug } = await searchParams;

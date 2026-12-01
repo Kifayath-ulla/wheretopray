@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { pickNextJamaat } from "./jamaatPick";
+import { jamaatPrefill, pickNextJamaat } from "./jamaatPick";
 import type { Place } from "./types";
 
 const masjid: Place & { _d: number } = {
@@ -22,6 +22,13 @@ const masjid: Place & { _d: number } = {
 };
 
 const noon = new Date("2026-11-30T12:00:00+05:30");
+
+test("timing corrections prefill displayed aliases and clock formats without losing unchanged times", () => {
+  assert.deepEqual(jamaatPrefill({ ...masjid, iqama_times: { Fajr: "5:30 AM", dhuhr: "13:17", zuhr: "13:30", Asr: "4:45 pm", Maghrib: "18:20", Isha: "20:15", jumuah: "13:45" }, jumuah_time: "13:15" }), {
+    fajr: "05:30", zuhr: "13:17", asr: "16:45", maghrib: "18:20", isha: "20:15", jumuah: "13:15",
+  });
+  assert.deepEqual(jamaatPrefill({ ...masjid, iqama_times: { fajr: "unavailable", unknown: "12:00" } }), {});
+});
 
 test("a recently ended jamaat does not hide a later jamaat at the same masjid", () => {
   const { pick, withTimes } = pickNextJamaat([masjid], noon);

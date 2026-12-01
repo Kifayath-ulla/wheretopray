@@ -6,7 +6,7 @@ const STALE_DAYS = 60;
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 /** "Still correct?" for community jamaat times. Never shows or invents times itself: it only confirms or opens the fix form. */
-export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill }: { placeId: string; placeName: string; confirmedAt?: string | null; prefill: Record<string, string> }) {
+export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill, embedded = false }: { placeId: string; placeName: string; confirmedAt?: string | null; prefill: Record<string, string>; embedded?: boolean }) {
   const [at, setAt] = useState(confirmedAt ?? null);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
@@ -19,14 +19,16 @@ export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill
     const wait = 3200 - (Date.now() - started.current);
     setState("sending");
     if (wait > 0) await new Promise((r) => setTimeout(r, wait));
-    const r = await fetch("/api/jamaat/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ place_id: placeId, started_at: started.current, website: hp.current?.value ?? "" }) });
-    const j = await r.json().catch(() => ({}));
-    if (r.ok) { setState("done"); if (j.confirmed_at) setAt(j.confirmed_at); }
-    else { setState("error"); setMsg(j.error ?? "Something went wrong"); }
+    try {
+      const r = await fetch("/api/jamaat/confirm", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ place_id: placeId, started_at: started.current, website: hp.current?.value ?? "" }) });
+      const j = await r.json().catch(() => ({}));
+      if (r.ok) { setState("done"); if (j.confirmed_at) setAt(j.confirmed_at); }
+      else { setState("error"); setMsg(j.error ?? "Something went wrong"); }
+    } catch { setState("error"); setMsg("Could not confirm. Please try again."); }
   }
 
   return (
-    <section className="card space-y-3 p-5" data-testid="jamaat-confirm">
+    <section className={`${embedded ? "border-t border-hairline" : "card"} space-y-3 p-5`} data-testid="jamaat-confirm">
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}><input ref={hp} name="website" tabIndex={-1} autoComplete="off" /></div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="text-sm">

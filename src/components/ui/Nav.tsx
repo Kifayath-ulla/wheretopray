@@ -25,7 +25,10 @@ export function Header() {
               className={`rounded-full px-3.5 py-1.5 font-medium ${t.match(path) ? "bg-surface-2 text-ink" : "text-ink-2 hover:text-ink"}`}>{t.label}</Link>
           ))}
         </nav>
-        <ThemeToggle />
+        <div className="flex items-center gap-1">
+          <Link href="/settings" prefetch={false} aria-current={path === "/settings" ? "page" : undefined} className="inline-flex min-h-11 items-center rounded-full px-2 text-sm text-ink-2 hover:bg-surface-2">Settings</Link>
+          <ThemeToggle />
+        </div>
       </div>
     </header>
   );

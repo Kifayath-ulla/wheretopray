@@ -46,6 +46,14 @@ export function slotsFor(p: Place, friday: boolean): JamaatSlot[] {
   return out;
 }
 
+/** The correction form must prefill exactly the community times we display, including legacy aliases. */
+export function jamaatPrefill(p: Place): Record<string, string> {
+  return Object.fromEntries(slotsFor(p, true).map(({ key, mins }) => [
+    key === "dhuhr" ? "zuhr" : key,
+    `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`,
+  ]));
+}
+
 export type Pick = {
   place: Place & { _d: number };
   slot: JamaatSlot;
