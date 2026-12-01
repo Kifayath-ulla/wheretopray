@@ -209,7 +209,7 @@ const SB_KEY = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 const PLACE_COLS =
   "id,slug,name,name_local,type,lat,lng,address,area,city,state,country,denomination,women_section,wudu,parking,wheelchair,phone,website,jumuah_time,iqama_times,jamaat_confirmed_at,location_quality,access,access_notes,opening_hours,access_confirmed_at,source,source_id,sources,source_ids,last_verified,status";
 
-class SupabaseRepository implements PlaceRepository {
+export class SupabaseRepository implements PlaceRepository {
   constructor(private url: string, private key: string) {}
   private headers(extra: Record<string, string> = {}) {
     return { apikey: this.key, Authorization: `Bearer ${this.key}`, "content-type": "application/json", ...extra };
@@ -222,10 +222,10 @@ class SupabaseRepository implements PlaceRepository {
     if (!r.ok) throw new Error(`Supabase fetch failed: ${r.status}`);
     return (await r.json()) as T[];
   }
-  private async paged<T>(qs: string): Promise<T[]> {
+  private async paged<T>(qs: string, limit = Infinity): Promise<T[]> {
     const out: T[] = [];
-    for (let from = 0; ; from += 1000) {
-      const page = await this.get<T>(qs, [from, from + 999]);
+    for (let from = 0; from < limit; from += 1000) {
+      const page = await this.get<T>(qs, [from, Math.min(from + 999, limit - 1)]);
       out.push(...page);
       if (page.length < 1000) break;
     }
@@ -270,12 +270,32 @@ class SupabaseRepository implements PlaceRepository {
     return r[0] ?? null;
   }
   async near(lat: number, lng: number, radiusKm: number) {
-    return this.pubRpc<(Place & { distance_km: number })[]>("places_near", { p_lat: lat, p_lng: lng, p_radius_km: Math.min(Math.max(radiusKm, 0.1), 50), p_limit: 500, p_offset: 0 });
+    // The spatial RPC returns a projection, not Place. Hydrate before exposing it
+    // to shared search/filters, including records outside the initial city.
+    const hits = await this.pubRpc<{ id: string; distance_km: number }[]>("places_near", { p_lat: lat, p_lng: lng, p_radius_km: Math.min(Math.max(radiusKm, 0.1), 50), p_limit: 500, p_offset: 0 });
+    const full = new Map<string, Place>();
+    for (let from = 0; from < hits.length; from += 100) {
+      const params = new URLSearchParams({
+        select: PLACE_COLS, status: "eq.verified",
+        id: `in.(${hits.slice(from, from + 100).map((p) => JSON.stringify(p.id)).join(",")})`,
+      });
+      for (const p of await this.get<Place>(`places?${params}`)) full.set(p.id, p);
+    }
+    return hits.flatMap((hit) => {
+      const p = full.get(hit.id);
+      return p ? [{ ...p, distance_km: hit.distance_km }] : [];
+    });
   }
   async cities() { return this.pubRpc<CityCount[]>("place_cities_json", {}); } // single jsonb value: not capped at 1000 rows
   async slugs() { return this.paged<{ slug: string; last_verified: string }>(`places?select=slug,last_verified&status=eq.verified&order=id.asc`); }
   async inBbox(w: number, s: number, e: number, n: number, limit = 2000) {
-    return this.pubRpc<Place[]>("places_in_bbox", { p_west: w, p_south: s, p_east: e, p_north: n, p_limit: limit });
+    // Same bounds as the old RPC, but select full records so a viewport refresh
+    // cannot erase facility, local-name or jamaat information in the list.
+    const params = new URLSearchParams({
+      select: PLACE_COLS, status: "eq.verified", order: "id.asc",
+      and: `(lat.gte.${s},lat.lte.${n},lng.gte.${w},lng.lte.${e})`,
+    });
+    return this.paged<Place>(`places?${params}`, Math.min(Math.max(limit, 1), 5000));
   }
   async adminSearch(token: string, q: string) {
     if (!token) return null;
