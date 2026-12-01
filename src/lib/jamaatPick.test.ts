@@ -28,6 +28,7 @@ test("timing corrections prefill displayed aliases and clock formats without los
     fajr: "05:30", zuhr: "13:17", asr: "16:45", maghrib: "18:20", isha: "20:15", jumuah: "13:15",
   });
   assert.deepEqual(jamaatPrefill({ ...masjid, iqama_times: { fajr: "unavailable", unknown: "12:00" } }), {});
+  assert.equal(jamaatPrefill({ ...masjid, jumuah_time: "1:00 PM, 2:00 PM" }).jumuah, "1:00 PM, 2:00 PM");
 });
 
 test("a recently ended jamaat does not hide a later jamaat at the same masjid", () => {

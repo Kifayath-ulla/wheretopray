@@ -48,10 +48,14 @@ export function slotsFor(p: Place, friday: boolean): JamaatSlot[] {
 
 /** The correction form must prefill exactly the community times we display, including legacy aliases. */
 export function jamaatPrefill(p: Place): Record<string, string> {
-  return Object.fromEntries(slotsFor(p, true).map(({ key, mins }) => [
+  const prefill = Object.fromEntries(slotsFor(p, true).map(({ key, mins }) => [
     key === "dhuhr" ? "zuhr" : key,
     `${String(Math.floor(mins / 60)).padStart(2, "0")}:${String(mins % 60).padStart(2, "0")}`,
   ]));
+  // Jumu'ah also accepts approved free-text schedules with several sessions.
+  const schedule = p.jumuah_time?.trim() || p.iqama_times?.jumuah?.trim();
+  if (!prefill.jumuah && schedule) prefill.jumuah = schedule;
+  return prefill;
 }
 
 export type Pick = {
