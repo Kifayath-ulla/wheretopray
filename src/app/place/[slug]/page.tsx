@@ -84,7 +84,7 @@ export default async function PlacePage({ params }: Props) {
         </div>
         <details className="group border-t border-hairline pt-2" id="report-fix">
           <summary className="flex min-h-11 cursor-pointer items-center justify-between font-semibold">Something wrong? Report a fix <span className="text-ink-3 transition-transform group-open:rotate-90"><IconChevron /></span></summary>
-          <div className="mt-4"><SubmissionForm kind="fix" placeId={p.id} placeName={p.name} /></div>
+          <div className="mt-4"><SubmissionForm kind="fix" placeId={p.id} placeName={p.name} point={{ lat: p.lat, lng: p.lng }} /></div>
         </details>
       </section>
 

@@ -43,13 +43,14 @@ export function validatePayload(kind: "new_place" | "fix", p: Record<string, str
   if (kind === "new_place") {
     if (!p.name || p.name.trim().length < 3) return "Please enter the place name (at least 3 characters).";
     if (len("name", 150)) return "Name is too long.";
-    if (p.lat || p.lng) {
-      const lat = Number(p.lat), lng = Number(p.lng);
-      if (!isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return "Latitude/longitude look invalid.";
-    } else if (!p.address || p.address.trim().length < 5) return "Please add coordinates or an address so we can find it.";
+    if (!p.lat?.trim() || !p.lng?.trim()) return "Please place a pin or enter both latitude and longitude.";
     if (!p.city || p.city.trim().length < 2) return "Please enter the city.";
     if (p.country && !/^[A-Za-z]{2}$/.test(p.country)) return "Country must be a 2-letter code, e.g. IN.";
   } else if (!p.notes || p.notes.trim().length < 5) return "Please describe what should be corrected.";
+  if (p.lat || p.lng) {
+    const lat = Number(p.lat), lng = Number(p.lng);
+    if (!p.lat?.trim() || !p.lng?.trim() || !isFinite(lat) || !isFinite(lng) || Math.abs(lat) > 90 || Math.abs(lng) > 180) return "Latitude/longitude look invalid.";
+  }
   if (p.access && !["public", "customers", "ask", "private"].includes(p.access)) return "Visitor access value is invalid.";
   // Private or permission-only spaces are only listed by someone who can invite visitors.
   if ((p.access === "ask" || p.access === "private") && p.authorized !== "yes")
