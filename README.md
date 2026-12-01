@@ -28,7 +28,8 @@ No credentials are needed to browse the bundled Bengaluru data. Copy `.env.examp
 
 - **Find (`/`)**: one search for names, areas, pincodes and landmarks. List first on mobile; list and map together on desktop, sharing filters and results. Map code loads only when the map is shown. Use "Show more" below the list to expand nearby results from 2 to 5 to 10 km.
 - **Qibla (`/qibla`)**: static bearing to the Kaaba from your location or a place. Live compass is opt-in and only offered after a working north-referenced sensor is detected.
-- **Add (`/add`, `/submit`)**: drop a pin for a quick suggestion, or use the full form to enter coordinates and facilities. Both go through moderation.
+- **Add (`/add`)**: one shared add/fix/timing form. Drop a pin, use GPS, or enter decimal coordinates without a map. Add a name, type, optional daily/Jumu'ah times, facilities and visitor access. `/submit` permanently redirects here. Every suggestion goes through moderation.
+- **Admin queue (`/admin`)**: pending-first cards compare submitted fields to the current record, with expandable map pins and visible load/approve/reject errors. Facilities/type reports and timetable photos still need a manual update in Edit places before approval; no new database RPC is required.
 - **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
 - **Place details (`/place/[slug]`)**: directions first, today's community jamaat, calculated start times, known facilities and visitor access, corrections, place-anchored Qibla, map and sharing. Jumu'ah is shown on Fridays only.
 - **Settings (`/settings`)**: calculation and Asr methods saved on your device for all places. Existing saved preferences are preserved.
@@ -49,5 +50,5 @@ With the local app running, run `npx playwright install chromium` or set `CHROMI
 - `node scripts/explore-results-test.mjs` checks the unified search, shared map/filter state, lazy map loading, location denial, lookup/data errors and empty states at 390px and 1440px.
 - `node scripts/mobile-list-results-test.mjs` checks that every counted result is reachable on both sizes, with filter and distance resets.
 - `npm run test:qibla` checks Qibla.
-- `node --test scripts/submission-retry-test.mjs` checks retries on both submission forms. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
+- `node --test scripts/submission-retry-test.mjs` checks offline/HTTP retries and stable idempotency keys at both add URLs (including the legacy redirect). Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
 - `node --test scripts/route-theme-test.mjs` checks the theme on error responses and watches for hydration errors on About and Coverage gaps. Run against `npm run build` then `npm start`.

@@ -70,7 +70,7 @@ export default function PinPicker({
       touchZoomRotate: { around: "center" },
       doubleClickZoom: false,
       boxZoom: false,
-    }, "The map can't load on this device. Use your current location instead.");
+    }, "The map can't load on this device. Use your current location or enter coordinates below.");
     setMapAvailable(m !== null);
     if (!m) return;
     map.current = m;

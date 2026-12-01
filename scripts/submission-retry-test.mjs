@@ -26,13 +26,13 @@ const flows = [
   },
   {
     path: "/submit",
-    nameField: (page) => page.getByPlaceholder("Name *"),
-    extraField: (page) => page.getByPlaceholder("City *"),
-    extraValue: "Bengaluru",
-    extraKey: "city",
-    submit: "Submit",
-    success: /is in the moderation queue/,
-    autofilled: (page) => page.getByPlaceholder("Area / locality"),
+    nameField: (page) => page.getByLabel("Name", { exact: true }),
+    extraField: (page) => page.getByPlaceholder("e.g. 1:30 PM"),
+    extraValue: "1:45 PM",
+    extraKey: "jumuah_time",
+    submit: "Add this place",
+    success: /was sent for review/,
+    autofilled: (page) => page.getByText("Address (Central area, Bengaluru)"),
   },
 ];
 
@@ -81,14 +81,11 @@ for (const { width, height, isMobile, status, error } of [
         });
 
         await page.goto(flow.path);
-        if (flow.path === "/add") await page.getByText(/^Location found/).waitFor();
-        else {
-          await page.getByPlaceholder("Latitude", { exact: true }).fill("12.9716");
-          await page.getByPlaceholder("Longitude", { exact: true }).fill("77.5946");
-        }
+        await page.waitForURL("**/add");
+        await page.getByText(/^Location found/).waitFor();
         const nameInput = flow.nameField(page);
         const extraInput = flow.extraField(page);
-        const extraValue = invalidCity && flow.path === "/submit" ? "B" : flow.extraValue;
+        const extraValue = flow.extraValue;
         await nameInput.fill(name);
         await extraInput.fill(extraValue);
         const submit = page.getByRole("button", { name: flow.submit, exact: true });
@@ -110,13 +107,12 @@ for (const { width, height, isMobile, status, error } of [
         assert.equal(await nameInput.inputValue(), name);
         assert.equal(await extraInput.inputValue(), extraValue);
 
-        const clientRejected = invalidCity && flow.path === "/add";
+        const clientRejected = invalidCity;
         if (clientRejected) assert.equal(requests.length, 0, "client validation prevents an invalid POST");
 
         finishAutofill();
         const autofilled = flow.autofilled(page);
-        if (flow.path === "/add") await autofilled.waitFor();
-        else await page.waitForFunction((field) => field.value === "Central area", await autofilled.elementHandle());
+        await autofilled.waitFor();
 
         if (rejected) {
           if (clientRejected) {
@@ -127,7 +123,7 @@ for (const { width, height, isMobile, status, error } of [
           await submit.click();
           await page.getByText(flow.success).waitFor();
           assert.equal(requests.length, 2);
-          assert.equal(requests[0].payload.city, invalidCity && flow.path === "/submit" ? "B" : "Bengaluru");
+          assert.equal(requests[0].payload.city, "Bengaluru");
           assert.equal(requests[1].payload.city, "Bengaluru");
           assert.equal(requests[0].payload.area, clientRejected ? "Central area" : "");
           assert.equal(requests[1].payload.area, "Central area");
