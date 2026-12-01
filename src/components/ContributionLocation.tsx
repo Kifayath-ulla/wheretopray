@@ -9,7 +9,7 @@ const PinPicker = dynamic(() => import("./PinPicker"), { ssr: false });
 type Point = { lat: number; lng: number };
 
 /** Location state is shared by add and location corrections, never by timing-only fixes. */
-export function useContributionLocation(enabled: boolean, onEdit: () => void, initial?: Point) {
+export function useContributionLocation(enabled: boolean, onEdit: () => void, initial?: Point, autoLocate = true) {
   const [pin, setPin] = useState<QuickAddPin | null>(null);
   const [geo, setGeo] = useState<(Point & { acc: number }) | null>(null);
   const [message, setMessage] = useState("Getting your location...");
@@ -69,7 +69,7 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
       } catch { /* use Bengaluru only as the unconfirmed map viewport */ }
     }
     setPin({ ...center, source: "seed" });
-    if (!initial) locate();
+    if (autoLocate) locate();
     else setMessage("Move the pin or enter corrected coordinates. The current pin is not a correction.");
     return () => { invalidate(); };
   }, [enabled]); // eslint-disable-line react-hooks/exhaustive-deps

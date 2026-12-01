@@ -17,7 +17,7 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
   const started = useRef(Date.now());
   const attempt = useRef<{ key: string; payload: Record<string, FormDataEntryValue> } | undefined>(undefined);
   const needsLocation = kind === "new_place" || (!timingOnly && issue === "Wrong location");
-  const location = useContributionLocation(needsLocation, () => { attempt.current = undefined; }, point);
+  const location = useContributionLocation(needsLocation, () => { attempt.current = undefined; }, point, kind === "new_place");
   const tsEl = useRef<HTMLDivElement>(null);
   const tsToken = useRef("");
   const tsId = useRef<string | undefined>(undefined);
