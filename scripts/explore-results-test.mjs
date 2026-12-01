@@ -54,9 +54,14 @@ try {
     await filtersTrigger.click();
     const sheet = page.getByRole('dialog', { name: 'Filters' });
     const area = sheet.getByRole('combobox', { name: 'Filter by area' });
-    await area.selectOption({ label: await area.locator('option').nth(1).textContent() });
+    const chosenArea = await area.locator('option').nth(1).textContent();
+    await area.selectOption({ label: chosenArea });
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await expect(filtersTrigger).toBeFocused();
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
+    await filtersTrigger.click();
+    await expect(area).toHaveValue(chosenArea);
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
     await search.fill('560099');
     await search.press('Enter');
     await expect(page.getByText('Test landmark, Mumbai', { exact: true })).toBeVisible();

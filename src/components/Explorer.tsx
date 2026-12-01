@@ -88,7 +88,9 @@ export default function Explorer({ places: initial, center, city, openMap, loadF
 
   function setLoc(location: Loc | null) {
     setMe(location); setScopePlaces(null); setRadius(2); setSelSlug(null);
-    setFilters((current) => ({ ...current, area: "" }));
+    if (location?.lat !== me?.lat || location?.lng !== me?.lng) {
+      setFilters((current) => ({ ...current, area: "" }));
+    }
     if (location) setDataState("loading");
     try { if (location) sessionStorage.setItem("wtp-loc", JSON.stringify(location)); else sessionStorage.removeItem("wtp-loc"); } catch {}
   }
