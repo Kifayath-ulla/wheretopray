@@ -1,4 +1,5 @@
 import type { Place } from "./types";
+import { SOURCES } from "./sources";
 
 /**
  * Where a listing's information comes from. Being on a map is not the same as
@@ -32,8 +33,8 @@ export function provenanceText(p: Pick<Place, "source" | "sources" | "last_verif
     };
   }
   return {
-    title: "From open map data",
-    body: "This place is on public maps. Nobody has confirmed visitor access, timings or facilities here yet. If you pray here, use Report a fix to add what you know.",
+    title: `From ${[...new Set([p.source, ...(p.sources ?? [])])].map((s) => SOURCES[s]?.label ?? s).join(" + ")}`,
+    body: "A map listing is not a confirmation of visitor access. Community times and visitor details are shown separately when known.",
     dateLabel: "Imported",
   };
 }

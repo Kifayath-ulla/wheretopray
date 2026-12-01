@@ -27,10 +27,11 @@ No credentials are needed to browse the bundled Bengaluru data. Copy `.env.examp
 ## Routes
 
 - **Find (`/`)**: one search for names, areas, pincodes and landmarks. List first on mobile; list and map together on desktop, sharing filters and results. Map code loads only when the map is shown. Use "Show more" below the list to expand nearby results from 2 to 5 to 10 km.
-- **Qibla (`/qibla`)**: bearing to the Kaaba from your location.
+- **Qibla (`/qibla`)**: static bearing to the Kaaba from your location or a place. Live compass is opt-in and only offered after a working north-referenced sensor is detected.
 - **Add (`/add`, `/submit`)**: drop a pin for a quick suggestion, or use the full form to enter coordinates and facilities. Both go through moderation.
 - **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
-- **Place details (`/place/[slug]`)**: directions, prayer times and corrections.
+- **Place details (`/place/[slug]`)**: directions first, today's community jamaat, calculated start times, known facilities and visitor access, corrections, place-anchored Qibla, map and sharing. Jumu'ah is shown on Fridays only.
+- **Settings (`/settings`)**: calculation and Asr methods saved on your device for all places. Existing saved preferences are preserved.
 
 The site includes an installable PWA manifest, plus `/sitemap.xml` and `/robots.txt`. Directions open public Google Maps URLs built from place coordinates. They need no API key and incur zero Google spend. The app does not use or store Google Places content.
 

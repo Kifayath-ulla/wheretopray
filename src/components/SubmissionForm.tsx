@@ -62,7 +62,7 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
     if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     const payload = Object.fromEntries(new FormData(e.currentTarget).entries());
     if (kind === "fix" && prefill) {
-      for (const field of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="time"][name]')) {
+      for (const field of e.currentTarget.querySelectorAll<HTMLInputElement>('input[type="time"][name], input[name="jumuah_time"]')) {
         if (field.value === field.defaultValue) delete payload[field.name];
       }
     }
@@ -144,11 +144,11 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
           )}
           <fieldset className="space-y-2 rounded-xl border border-hairline p-3">
             <legend className="px-1 text-xs font-medium text-ink-2">Jamaat times here (optional, only if you know them)</legend>
-            <div className={`grid gap-2 ${timingOnly ? "grid-cols-2 sm:grid-cols-3" : "grid-cols-3"}`}>
+            <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
               {(["fajr", "zuhr", "asr", "maghrib", "isha"] as const).map((k) => (
                 <label key={k} className="text-xs capitalize text-ink-2">{k}<input name={`jamaat_${k}`} type="time" defaultValue={prefill?.[k] ?? ""} className="mt-0.5 h-9 w-full px-2 text-sm" /></label>
               ))}
-              <label className="text-xs text-ink-2">Jumu&apos;ah<input name="jumuah_time" type="time" defaultValue={prefill?.jumuah ?? ""} className="mt-0.5 h-9 w-full px-2 text-sm" /></label>
+              <label className={`text-xs text-ink-2 ${prefill?.jumuah && !/^\d{2}:\d{2}$/.test(prefill.jumuah) ? "col-span-2 sm:col-span-3" : ""}`}>Jumu&apos;ah{prefill?.jumuah && !/^\d{2}:\d{2}$/.test(prefill.jumuah) ? <><input name="jumuah_time" type="text" maxLength={1000} defaultValue={prefill.jumuah} className="mt-0.5 h-11 w-full px-2 text-sm" /><span className="mt-1 block text-ink-3">Keep all sessions in this schedule when correcting a time.</span></> : <input name="jumuah_time" type="time" defaultValue={prefill?.jumuah ?? ""} className="mt-0.5 h-9 w-full px-2 text-sm" />}</label>
             </div>
           </fieldset>
         </>

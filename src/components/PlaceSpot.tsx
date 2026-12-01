@@ -43,7 +43,7 @@ export default function PlaceSpot({ lat, lng, name, quality, color }: { lat: num
     <section className="card overflow-hidden" data-testid="place-location">
       <div ref={el} className="h-64 w-full bg-surface-2" />
       <div className="space-y-3 p-4 text-sm">
-        {note && <p className="rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn" data-testid="approx-note"><b>{quality === "approximate" ? "Approximate location." : "Listing pin."}</b> {note.replace(/^(Approximate location|May be a few doors off)\. /, quality === "listing" ? "May be a few doors off. " : "")} If you know the exact spot, use Report a fix below.</p>}
+        {note && <p className="rounded-xl bg-warn-soft px-3 py-2 text-xs text-warn" data-testid="approx-note"><b>{quality === "approximate" ? "Approximate location." : "Listing pin."}</b> {note.replace(/^(Approximate location|May be a few doors off)\. /, quality === "listing" ? "May be a few doors off. " : "")} Know the exact spot? <a href="#report-fix" className="underline" onClick={() => { const form = document.getElementById("report-fix"); if (form instanceof HTMLDetailsElement) form.open = true; }}>Report a fix</a>.</p>}
         <div className="flex items-center justify-between gap-2">
           <div><div className="text-xs text-ink-3">Exact coordinates</div><code className="font-mono text-[13px]" data-testid="coords">{coords}</code></div>
           <button onClick={copy} className="chip">{copied ? "Copied" : "Copy"}</button>
