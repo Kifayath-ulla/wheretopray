@@ -50,7 +50,6 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
     navigator.geolocation.getCurrentPosition((p) => {
       if (id !== request.current) return;
       setLocating(false);
-      setPending(true);
       const point = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) };
       if (userInitiated) editRef.current();
       setGeo({ ...point, acc: Math.round(p.coords.accuracy) });
@@ -95,6 +94,7 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
   }
   function typeCoordinate(key: "lat" | "lng", value: string) {
     editRef.current();
+    setMessage("");
     const next = { ...typed, [key]: value };
     setTyped(next);
     const id = invalidate();
