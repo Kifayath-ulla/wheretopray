@@ -1,8 +1,8 @@
 import type { Metadata, Viewport } from "next";
 import { Header, TabBar } from "@/components/ui/Nav";
 import SiteFooter from "@/components/ui/SiteFooter";
+import ThemeBootstrap from "@/components/ui/ThemeBootstrap";
 import "./globals.css";
-import { THEME_SCRIPT } from "@/lib/theme";
 import { META_DESC } from "@/lib/copy";
 import { DEFAULT_SHARE_IMAGE } from "@/lib/placeMetadata";
 
@@ -25,8 +25,8 @@ export const viewport: Viewport = {
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: THEME_SCRIPT }} /></head>
       <body className="min-h-dvh bg-canvas pb-[var(--tabbar-h)] text-ink antialiased md:pb-0">
+        <ThemeBootstrap />
         <Header />
         {children}
         <SiteFooter />

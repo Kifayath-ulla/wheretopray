@@ -47,3 +47,4 @@ With the local app running, run `npx playwright install chromium` or set `CHROMI
 - `node scripts/desktop-near-me-test.mjs` checks desktop location and pincode flows.
 - `npm run test:qibla` checks Qibla.
 - `node --test scripts/submission-retry-test.mjs` checks retries on both submission forms. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
+- `node --test scripts/route-theme-test.mjs` checks the theme on error responses and watches for hydration errors on About and Coverage gaps. Run against `npm run build` then `npm start`.
