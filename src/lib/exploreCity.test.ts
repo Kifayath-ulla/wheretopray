@@ -39,3 +39,10 @@ test("Explore defaults to Bengaluru for missing or unknown cities", async (t) =>
     assert.equal(openMap, false);
   }
 });
+
+test("a failed city read is not reported as successful empty coverage", async (t) => {
+  t.mock.method(repo, "listPlaces", async () => { throw new Error("offline"); });
+  const result = await loadExploreCity();
+  assert.equal(result.loadFailed, true);
+  assert.deepEqual(result.places, []);
+});

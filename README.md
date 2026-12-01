@@ -26,7 +26,7 @@ No credentials are needed to browse the bundled Bengaluru data. Copy `.env.examp
 
 ## Routes
 
-- **Find (`/`)**: search, filters, Near me and the map.
+- **Find (`/`)**: one search for names, areas, pincodes and landmarks. List first on mobile; list and map together on desktop, sharing filters and results. Map code loads only when the map is shown. Use "Show more" below the list to expand nearby results from 2 to 5 to 10 km.
 - **Qibla (`/qibla`)**: bearing to the Kaaba from your location.
 - **Add (`/add`, `/submit`)**: drop a pin for a quick suggestion, or use the full form to enter coordinates and facilities. Both go through moderation.
 - **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
@@ -45,6 +45,8 @@ To refresh source files locally, `npm run import:osm` imports OpenStreetMap data
 With the local app running, run `npx playwright install chromium` or set `CHROMIUM_PATH` to a local browser. Set `BASE_URL` to the local app URL.
 
 - `node scripts/desktop-near-me-test.mjs` checks desktop location and pincode flows.
+- `node scripts/explore-results-test.mjs` checks the unified search, shared map/filter state, lazy map loading, location denial, lookup/data errors and empty states at 390px and 1440px.
+- `node scripts/mobile-list-results-test.mjs` checks that every counted result is reachable on both sizes, with filter and distance resets.
 - `npm run test:qibla` checks Qibla.
 - `node --test scripts/submission-retry-test.mjs` checks retries on both submission forms. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
 - `node --test scripts/route-theme-test.mjs` checks the theme on error responses and watches for hydration errors on About and Coverage gaps. Run against `npm run build` then `npm start`.

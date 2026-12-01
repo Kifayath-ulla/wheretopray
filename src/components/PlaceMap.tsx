@@ -24,6 +24,7 @@ export default function PlaceMap({ places, center, zoom = 11, me, meAcc, radiusK
   const selCb = useRef(onSelect);
   selCb.current = onSelect;
   const popup = useRef<maplibregl.Popup | null>(null);
+  const flownSelection = useRef<string | null>(null);
   const meLat = me?.[0], meLng = me?.[1];
   const meLatR = useRef(meLat), meLngR = useRef(meLng);
   meLatR.current = meLat; meLngR.current = meLng;
@@ -133,13 +134,19 @@ export default function PlaceMap({ places, center, zoom = 11, me, meAcc, radiusK
 
   useEffect(() => {
     const m = map.current; if (!m) return;
+    let canceled = false;
     popup.current?.remove(); popup.current = null;
     const apply = () => {
+      if (canceled) return;
       if (!m.getSource("sel")) return void m.once("idle", apply);
       const p = selected;
       (m.getSource("sel") as maplibregl.GeoJSONSource).setData({ type: "FeatureCollection", features: p ? [{ type: "Feature", geometry: { type: "Point", coordinates: [p.lng, p.lat] }, properties: { color: TYPE_COLOR[p.type] ?? TYPE_COLOR.mosque, q: p.location_quality ?? "exact" } }] : [] });
+      const target = p ? `${p.slug}:${p.lat},${p.lng}` : null;
+      const shouldFly = target !== flownSelection.current;
+      flownSelection.current = target;
       if (!p) return;
-      m.flyTo({ center: [p.lng, p.lat], zoom: Math.max(m.getZoom(), 17), duration: 700, essential: true });
+      // A viewport refresh replaces records, but is not a new selection.
+      if (shouldFly) m.flyTo({ center: [p.lng, p.lat], zoom: Math.max(m.getZoom(), 17), duration: 700, essential: true });
       const sub = [p.area, p.city].filter(Boolean).join(", ");
       const dist = meLatR.current != null && meLngR.current != null ? fmtDistance(distanceKm(meLatR.current, meLngR.current, p.lat, p.lng)) : "";
       const subLine = [sub, dist && `${dist} away`].filter(Boolean).join(" · ");
@@ -148,7 +155,8 @@ export default function PlaceMap({ places, center, zoom = 11, me, meAcc, radiusK
         .setHTML(`<div data-testid="map-popup" data-slug="${esc(p.slug)}"><div class="wtp-pop-type"><i style="background:${TYPE_COLOR[p.type] ?? TYPE_COLOR.mosque}"></i>${esc(TYPE_LABEL[p.type] ?? p.type)}</div><div class="wtp-pop-name">${esc(p.name)}</div>${subLine ? `<div class="wtp-pop-sub">${esc(subLine)}</div>` : ""}${p.location_quality === "approximate" ? `<div class="wtp-pop-warn">Approximate location</div>` : ""}<div class="flex flex-col items-start">${directions ? `<a class="wtp-pop-btn" href="${esc(directions)}" target="_blank" rel="noopener noreferrer">${GOOGLE_DIRECTIONS_LABEL}</a>` : ""}<a class="wtp-pop-btn" href="/place/${encodeURIComponent(p.slug)}">View details ›</a></div></div>`).addTo(m);
     };
     apply();
+    return () => { canceled = true; m.off("idle", apply); };
   }, [selected]);
 
-  return <div ref={el} className="h-full w-full" />;
+  return <div ref={el} className="h-full w-full" aria-label={`${places.length} prayer places on map`} />;
 }

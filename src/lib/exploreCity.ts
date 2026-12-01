@@ -13,10 +13,12 @@ function median(values: number[]) {
 export async function loadExploreCity(slug?: string | string[]) {
   const selected = typeof slug === "string" && slug ? await findCity(slug) : null;
   const city = selected?.city ?? DEFAULT_CITY;
-  const places = await repo.listPlaces(city);
+  let places: Awaited<ReturnType<typeof repo.listPlaces>> = [];
+  let loadFailed = false;
+  try { places = await repo.listPlaces(city); } catch { loadFailed = true; }
   const mapped = city === DEFAULT_CITY ? [] : places.filter((p) => Number.isFinite(p.lng) && Number.isFinite(p.lat));
   const center: [number, number] = mapped.length
     ? [median(mapped.map((p) => p.lng)), median(mapped.map((p) => p.lat))]
     : DEFAULT_CENTER;
-  return { city, places, center, openMap: !!selected };
+  return { city, places, center, openMap: !!selected, loadFailed };
 }
