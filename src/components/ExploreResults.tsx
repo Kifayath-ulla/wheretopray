@@ -24,7 +24,7 @@ export function NearestJamaatCard({ jamaat, radius, places }: { jamaat: ReturnTy
       <section className="rounded-2xl border border-accent/25 bg-accent-soft p-4" data-testid="nearest-jamaat">
         <p className="text-xs font-semibold uppercase tracking-wide text-accent-text">{title}</p>
         <h3 className="mt-1 text-lg font-semibold tracking-tight">{p.name}</h3>
-        <p className="text-sm text-ink-2">
+        <p className="text-sm text-ink">
           {pick.slot.label} at {fmtClock(pick.slot.mins)} · {fmtDistance(p._d)} · {how} · {pick.leftMin} min left
         </p>
         <div className="mt-2 flex flex-wrap gap-1.5">
@@ -36,7 +36,7 @@ export function NearestJamaatCard({ jamaat, radius, places }: { jamaat: ReturnTy
           <GoogleDirections place={p} className="btn btn-primary min-h-12 flex-1 text-center text-sm" icon />
           {tel ? <a href={tel} className="btn btn-secondary h-12 px-4 text-sm"><IconPhone className="h-4 w-4" /> Call</a> : <Link href={`/place/${p.slug}`} prefetch={false} className="btn btn-secondary h-12 px-4 text-sm">Details</Link>}
         </div>
-        <p className="mt-2 text-xs text-ink-3">Community-reported jamaat time. Confirm locally. Travel time is an estimate.</p>
+        <p className="mt-2 text-xs text-ink">Community-reported jamaat time. Confirm locally. Travel time is an estimate.</p>
       </section>
     );
   }
