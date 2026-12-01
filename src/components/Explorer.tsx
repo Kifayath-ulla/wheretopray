@@ -229,7 +229,7 @@ export default function Explorer({ places: initial, center, city, openMap, loadF
       </aside>
       {mapShown && desktop && <section className="relative min-w-0 flex-1" aria-label="Results map">{map}{selected && <div className="absolute inset-x-4 bottom-4 mx-auto max-w-md"><Selected p={selected} onClose={() => setSelSlug(null)} /></div>}</section>}
       {mapShown && mapError && <div role="alert" className="absolute bottom-4 right-4 z-20 max-w-xs rounded-2xl bg-surface p-4 text-sm shadow-float">Couldn&apos;t load this map area. Existing results are unchanged. <button type="button" className="min-h-11 font-semibold text-accent-text" onClick={() => { const last = lastBounds.current; if (last) onMoveEnd(last.bounds, last.zoom); }}>Retry map area</button></div>}
-      {filtersOpen && <ExploreFiltersSheet filters={filters} setFilters={setFilters} areas={areas} count={filtered.length} onClose={() => setFiltersOpen(false)} />}
+      <ExploreFiltersSheet open={filtersOpen} filters={filters} setFilters={setFilters} areas={areas} count={filtered.length} onClose={() => setFiltersOpen(false)} />
     </main>
   );
 }
