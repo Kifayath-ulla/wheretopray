@@ -53,27 +53,27 @@ export default function AdminPlaces() {
         <input value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search name, area, city or id" placeholder="Search name, area, city or id" className="h-11 flex-1 px-4 text-[15px]" />
         <button className="btn btn-primary text-sm">Search places</button>
       </form>
-      {msg && <p className="text-sm text-amber-700">{msg}</p>}
-      {items && items.length === 0 && <p className="text-sm text-gray-500">No matches.</p>}
+      {msg && <p className="text-sm text-warn">{msg}</p>}
+      {items && items.length === 0 && <p className="text-sm text-ink-3">No matches.</p>}
       <ul className="divide-y rounded-xl border">
         {items?.map((p) => (
           <li key={p.id} className="p-2 text-sm">
             {edit?.id === p.id ? (
               <div className="space-y-2">
-                {TEXT.map((k) => <label key={k} className="block text-xs text-gray-500">{k}<input className={f} value={(edit[k] as string) ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label>)}
-                <div className="grid grid-cols-3 gap-2">{JAMAAT.map((k) => <label key={k} className="text-xs text-gray-500">jamaat {k}<input type="time" className={f} value={edit.iqama_times?.[k] ?? ""} onChange={(e) => setEdit({ ...edit, iqama_times: { ...(edit.iqama_times ?? {}), [k]: e.target.value } })} /></label>)}</div>
+                {TEXT.map((k) => <label key={k} className="block text-xs text-ink-3">{k}<input className={f} value={(edit[k] as string) ?? ""} onChange={(e) => setEdit({ ...edit, [k]: e.target.value })} /></label>)}
+                <div className="grid grid-cols-3 gap-2">{JAMAAT.map((k) => <label key={k} className="text-xs text-ink-3">jamaat {k}<input type="time" className={f} value={edit.iqama_times?.[k] ?? ""} onChange={(e) => setEdit({ ...edit, iqama_times: { ...(edit.iqama_times ?? {}), [k]: e.target.value } })} /></label>)}</div>
                 <div className="flex gap-2">
-                  <label className="text-xs text-gray-500">lat<input className={f} value={edit.lat} onChange={(e) => setEdit({ ...edit, lat: e.target.value as unknown as number })} /></label>
-                  <label className="text-xs text-gray-500">lng<input className={f} value={edit.lng} onChange={(e) => setEdit({ ...edit, lng: e.target.value as unknown as number })} /></label>
+                  <label className="text-xs text-ink-3">lat<input className={f} value={edit.lat} onChange={(e) => setEdit({ ...edit, lat: e.target.value as unknown as number })} /></label>
+                  <label className="text-xs text-ink-3">lng<input className={f} value={edit.lng} onChange={(e) => setEdit({ ...edit, lng: e.target.value as unknown as number })} /></label>
                 </div>
                 <div className="flex gap-2">
                   <select className={f} value={edit.type} onChange={(e) => setEdit({ ...edit, type: e.target.value as Place["type"] })}>{PLACE_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}</select>
                   <select className={f} value={edit.status} onChange={(e) => setEdit({ ...edit, status: e.target.value as Place["status"] })}><option value="verified">verified (public)</option><option value="pending">pending (hidden)</option></select>
                 </div>
                 <div className="grid gap-2 rounded-lg bg-surface-2 p-2">
-                  <label className="text-xs text-gray-500">visitor access<select className={f} value={edit.access ?? ""} onChange={(e) => setEdit({ ...edit, access: (e.target.value || null) as Place["access"] })}><option value="">Unknown</option>{Object.entries(ACCESS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
-                  <label className="text-xs text-gray-500">how to get in<input className={f} maxLength={600} value={edit.access_notes ?? ""} onChange={(e) => setEdit({ ...edit, access_notes: e.target.value })} /></label>
-                  <label className="text-xs text-gray-500">opening hours<input className={f} maxLength={200} value={edit.opening_hours ?? ""} onChange={(e) => setEdit({ ...edit, opening_hours: e.target.value })} /></label>
+                  <label className="text-xs text-ink-3">visitor access<select className={f} value={edit.access ?? ""} onChange={(e) => setEdit({ ...edit, access: (e.target.value || null) as Place["access"] })}><option value="">Unknown</option>{Object.entries(ACCESS_LABEL).map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+                  <label className="text-xs text-ink-3">how to get in<input className={f} maxLength={600} value={edit.access_notes ?? ""} onChange={(e) => setEdit({ ...edit, access_notes: e.target.value })} /></label>
+                  <label className="text-xs text-ink-3">opening hours<input className={f} maxLength={200} value={edit.opening_hours ?? ""} onChange={(e) => setEdit({ ...edit, opening_hours: e.target.value })} /></label>
                   <label className="text-xs"><input type="checkbox" checked={confirmAccess ?? !!edit.access_confirmed_at} onChange={(e) => setConfirmAccess(e.target.checked)} /> Access confirmed (I checked with the place or visited){edit.access_confirmed_at ? ` - last ${edit.access_confirmed_at.slice(0, 10)}` : ""}</label>
                 </div>
                 <div className="flex flex-wrap gap-3 text-xs">{BOOL.map((k) => <label key={k}><input type="checkbox" checked={!!edit[k]} onChange={(e) => setEdit({ ...edit, [k]: e.target.checked })} /> {k}</label>)}</div>
@@ -81,10 +81,10 @@ export default function AdminPlaces() {
               </div>
             ) : (
               <div className="flex items-center justify-between gap-2">
-                <div><b>{p.name}</b> <span className="text-xs text-gray-500">{p.type} - {[p.area, p.city, p.state].filter(Boolean).join(", ")} - {p.status} - {p.id}</span></div>
+                <div><b>{p.name}</b> <span className="text-xs text-ink-3">{p.type} - {[p.area, p.city, p.state].filter(Boolean).join(", ")} - {p.status} - {p.id}</span></div>
                 <div className="flex shrink-0 gap-1">
                   <button onClick={() => { setEdit({ ...p }); setConfirmAccess(null); }} className="chip">Edit</button>
-                  <button onClick={() => del(p)} className="chip bg-red-500/10 text-red-600">Delete</button>
+                  <button onClick={() => del(p)} className="chip bg-danger/10 text-danger">Delete</button>
                 </div>
               </div>
             )}

@@ -43,7 +43,7 @@ export default function TimetableShare({ placeId, placeName }: { placeId?: strin
         : <label className="block text-sm text-ink-2">Photo (JPG, PNG or WebP, up to 2 MB)<input name="photo" type="file" accept="image/jpeg,image/png,image/webp" className="mt-1 block w-full text-sm text-ink" /></label>}
       <input name="notes" maxLength={500} placeholder="Note (optional)" className={field} />
       <button disabled={state === "sending"} className="btn btn-primary text-sm disabled:opacity-50">{state === "sending" ? "Sending..." : "Share timetable"}</button>
-      {state === "error" && <p className="text-sm text-red-600" role="alert">{err}</p>}
+      {state === "error" && <p className="text-sm text-danger" role="alert">{err}</p>}
     </form>
   );
 }

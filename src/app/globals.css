@@ -72,32 +72,12 @@
     color-scheme: dark;}
 }
 
-/* Remap legacy Tailwind palette classes onto the tokens so every page follows the theme. */
 @theme {
   --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Display", "SF Pro Text", Inter, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-  --color-emerald-50: var(--accent-soft);
-  --color-emerald-100: var(--accent-soft);
-  --color-emerald-600: var(--accent);
-  --color-emerald-700: var(--accent);
-  --color-emerald-800: var(--accent-text);
-  --color-emerald-900: var(--accent-text);
-  --color-gray-50: var(--surface-2);
-  --color-gray-100: var(--surface-2);
-  --color-gray-200: var(--hairline);
-  --color-gray-500: var(--text-3);
-  --color-gray-600: var(--text-2);
-  --color-gray-700: var(--text-2);
-  --color-gray-900: var(--text);
-  --color-amber-300: var(--warn);
-  --color-amber-500: #d97706;
-  --color-amber-600: var(--warn);
-  --color-amber-700: var(--warn);
-  --color-amber-800: var(--warn);
-  --color-red-500: var(--danger);
-  --color-red-600: var(--danger);
-  --color-red-700: var(--danger);
-  --color-emerald-300: var(--accent);
-  --color-white: var(--on-accent);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-danger: var(--danger);
+  --color-on-accent: var(--on-accent);
   --color-surface: var(--surface);
   --color-surface-2: var(--surface-2);
   --color-canvas: var(--bg);

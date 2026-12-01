@@ -46,9 +46,8 @@ async function checkPincode(browser) {
         display_name: term === '560001' ? '560001, Sampangirama Nagar, Bengaluru' : 'Sampangirama Nagar, Bengaluru',
       }] });
     });
-    const ready = page.waitForResponse('**/api/google?check=1');
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
-    await ready;
+    await page.locator('html.app-lock').waitFor({ state: 'attached' });
     const search = page.getByPlaceholder('Or search an area or pincode');
     await search.fill('560001');
     await search.press('Enter');
@@ -187,7 +186,7 @@ async function run() {
         if (!(await mapBtn.count())) note.issues.push('Map toggle missing');
 
         // Tabs
-        for (const tab of ['Explore', 'Qibla', 'Add', 'Directory']) {
+        for (const tab of ['Find', 'Qibla', 'Add', 'Directory']) {
           const t = page.getByRole('navigation', { name: 'Tabs' }).getByRole('link', { name: tab });
           if (!(await t.count())) note.issues.push(`tab missing: ${tab}`);
         }

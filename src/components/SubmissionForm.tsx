@@ -6,7 +6,7 @@ import { PLACE_TYPES } from "@/lib/types";
 const TS_KEY = process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY;
 declare global { interface Window { turnstile?: { render: (el: HTMLElement, o: Record<string, unknown>) => string; reset: (id?: string) => void; remove: (id: string) => void } } }
 
-export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; googlePlaceId?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
+export default function SubmissionForm({ kind, placeId, placeName, prefill, timingOnly }: { kind: "new_place" | "fix"; placeId?: string; placeName?: string; prefill?: Record<string, string>; timingOnly?: boolean }) {
   const [busy, setBusy] = useState(false);
   const [done, setDone] = useState(false);
   const [err, setErr] = useState("");
@@ -90,14 +90,12 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
     if (tsId.current) window.turnstile?.reset(tsId.current);
   }
 
-  if (done) return <p className="rounded-lg bg-emerald-50 p-4 text-emerald-800">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
+  if (done) return <p className="rounded-lg bg-accent-soft p-4 text-accent-text">Thank you - your {kind === "fix" ? "correction" : "submission"} is in the moderation queue.</p>;
   const field = "w-full h-11 px-4 text-[15px]";
   const set = (k: keyof typeof loc) => (e: React.ChangeEvent<HTMLInputElement>) => setLoc({ ...loc, [k]: e.target.value });
   return (
     <form onSubmit={onSubmit} onChange={() => { attempt.current = undefined; }} className="space-y-3">
       {TS_KEY && <Script src="https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit" onLoad={renderTurnstile} />}
-      {googlePlaceId && <input type="hidden" name="google_place_id" value={googlePlaceId} />}
-      {googlePlaceId && <p className="text-xs text-gray-600">Found on Google Maps. Please type the details yourself (name, address, pin) - we only keep the Google place ID as a reference.</p>}
       {/* Honeypot: hidden from people, bots tend to fill it. */}
       <div aria-hidden="true" style={{ position: "absolute", left: "-10000px", width: 1, height: 1, overflow: "hidden" }}>
         <label>Website <input name="website" tabIndex={-1} autoComplete="off" /></label>
@@ -112,7 +110,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
             <input name="lng" value={loc.lng} onChange={set("lng")} onBlur={() => reverse(loc.lat, loc.lng)} inputMode="decimal" placeholder="Longitude" className={field} />
           </div>
           <button type="button" onClick={useMyLocation} className="text-xs font-medium text-accent-text">I am here now - use my location</button>
-          {geoMsg && <p className="text-xs text-amber-700">{geoMsg}</p>}
+          {geoMsg && <p className="text-xs text-warn">{geoMsg}</p>}
           <div className="grid grid-cols-2 gap-2">
             <input name="area" value={loc.area} onChange={set("area")} maxLength={120} placeholder="Area / locality" className={field} />
             <input name="city" value={loc.city} onChange={set("city")} required maxLength={120} placeholder="City *" className={field} />
@@ -128,7 +126,7 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
         </>
       ) : (
         <>
-          <p className="text-sm text-gray-600">Reporting a fix for <b>{placeName}</b></p>
+          <p className="text-sm text-ink-2">Reporting a fix for <b>{placeName}</b></p>
           {timingOnly ? (
             <input type="hidden" name="issue" value="Timings" />
           ) : (
@@ -158,8 +156,8 @@ export default function SubmissionForm({ kind, placeId, placeName, googlePlaceId
       <textarea name="notes" maxLength={1000} placeholder={timingOnly ? "Timing details (required)" : kind === "fix" ? "What should be corrected? *" : "Notes (iqama times, facilities, who runs it)"} required={kind === "fix"} defaultValue={prefill ? "Jamaat times have changed: " : undefined} className={field} rows={3} />
       <input name="contact" type="email" maxLength={120} placeholder="Your email (optional)" className={field} />
       {TS_KEY && <div ref={tsEl} />}
-      <button disabled={busy} className="rounded-lg bg-emerald-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-50">{busy ? "Sending..." : "Submit"}</button>
-      {err && <p role="alert" className="text-sm text-red-600">{err}</p>}
+      <button disabled={busy} className="rounded-lg bg-accent px-4 py-2 text-sm font-medium text-on-accent disabled:opacity-50">{busy ? "Sending..." : "Submit"}</button>
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
     </form>
   );
 }

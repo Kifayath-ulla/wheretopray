@@ -112,7 +112,7 @@ export default function AdminBulk() {
       <textarea aria-label="CSV rows" value={text} onChange={(e) => setText(e.target.value)} rows={6} placeholder={"Masjid-e-Noor,mosque,Shivajinagar,Bengaluru\nTech Park Prayer Room,prayer_room,Whitefield,Bengaluru,12.98,77.72"} className="w-full p-4 font-mono text-sm" />
       <div className="flex flex-wrap items-center gap-2">
         <button className="btn btn-tinted" disabled={!!busy || !text.trim()} onClick={preview}>Preview</button>
-        {busy && <><span className="text-sm text-ink-2">{busy}</span><button className="text-sm text-red-600" onClick={() => { stop.current = true; }}>Stop</button></>}
+        {busy && <><span className="text-sm text-ink-2">{busy}</span><button className="text-sm text-danger" onClick={() => { stop.current = true; }}>Stop</button></>}
         {msg && <span className="text-sm font-medium">{msg}</span>}
       </div>
       {rows.length > 0 && (
@@ -128,7 +128,7 @@ export default function AdminBulk() {
                     <td className="p-2">{r.type}</td>
                     <td className="p-2 text-ink-2">{[r.area, r.city].filter(Boolean).join(", ")}</td>
                     <td className="p-2 tabular-nums text-ink-2">{r.lat != null ? <a className="text-accent-text" target="_blank" rel="noreferrer" href={`https://www.openstreetmap.org/?mlat=${r.lat}&mlon=${r.lng}#map=17/${r.lat}/${r.lng}`}>{r.lat.toFixed(4)}, {r.lng!.toFixed(4)}</a> : "-"}</td>
-                    <td className="p-2 text-xs">{r.dup ? <span className="text-amber-600">Duplicate of <a className="underline" href={`/place/${r.dup.slug}`} target="_blank" rel="noreferrer">{r.dup.name}</a> ({Math.round(r.dup.meters)} m)</span> : r.note ? <span className="text-amber-600">{r.note}</span> : r.lat != null ? <span className="text-accent-text">New</span> : null}</td>
+                    <td className="p-2 text-xs">{r.dup ? <span className="text-warn">Duplicate of <a className="underline" href={`/place/${r.dup.slug}`} target="_blank" rel="noreferrer">{r.dup.name}</a> ({Math.round(r.dup.meters)} m)</span> : r.note ? <span className="text-warn">{r.note}</span> : r.lat != null ? <span className="text-accent-text">New</span> : null}</td>
                   </tr>
                 ))}
               </tbody>

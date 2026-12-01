@@ -212,7 +212,7 @@ export default function QuickAdd() {
       </label>
       <label className="flex min-h-12 items-center gap-3 text-base"><input type="checkbox" className="h-5 w-5" checked={women} onChange={(e) => setWomen(e.target.checked)} /> Has a women&apos;s section</label>
       <details className="text-sm" data-testid="visitor-access">
-        <summary className="cursor-pointer text-gray-600 dark:text-ink-3">Visitor access and hours (offices, factories, malls...)</summary>
+        <summary className="cursor-pointer text-ink-2 dark:text-ink-3">Visitor access and hours (offices, factories, malls...)</summary>
         <div className="mt-2 space-y-2">
           <label className="block space-y-1.5">
             <span className="text-sm font-medium text-ink-2">Who can pray here?</span>
@@ -232,7 +232,7 @@ export default function QuickAdd() {
         </div>
       </details>
       <details className="text-sm">
-        <summary className="cursor-pointer text-gray-600 dark:text-ink-3">Address {addr.city ? `(${[addr.area, addr.city].filter(Boolean).join(", ")})` : "(enter if not filled in)"}</summary>
+        <summary className="cursor-pointer text-ink-2 dark:text-ink-3">Address {addr.city ? `(${[addr.area, addr.city].filter(Boolean).join(", ")})` : "(enter if not filled in)"}</summary>
         <div className="mt-2 space-y-2">
           <input value={addr.address} onChange={(e) => setEditedAddress({ ...editedAddress, address: e.target.value })} aria-label="Street / landmark" placeholder="Street / landmark" className={inp} />
           <input value={addr.area} onChange={(e) => setEditedAddress({ ...editedAddress, area: e.target.value })} aria-label="Area" placeholder="Area" className={inp} />
@@ -241,10 +241,10 @@ export default function QuickAdd() {
       </details>
       <input tabIndex={-1} autoComplete="off" value={hp} onChange={(e) => setHp(e.target.value)} name="website" aria-hidden className="absolute -left-[9999px] h-0 w-0 opacity-0" />
       <div ref={tsEl} />
-      {err && <p role="alert" className="text-sm text-red-700 dark:text-red-400">{err}</p>}
+      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
       {!coordinates && <p id="quick-add-pin-required" className="text-sm text-ink-2">Use GPS or place the pin on the map before adding this place.</p>}
       <button disabled={busy || pinLookupPending || !coordinates} aria-describedby={!coordinates ? "quick-add-pin-required" : undefined} className="btn btn-primary w-full py-4 text-lg">{busy ? "Sending..." : "Add this place"}</button>
-      <p className="text-center text-xs text-gray-500 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
+      <p className="text-center text-xs text-ink-3 dark:text-ink-3">Photos: send them to the masjid page later via &quot;Suggest a fix&quot;. We do not store photos yet.</p>
     </form>
   );
 }

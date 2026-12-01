@@ -3,7 +3,6 @@ import AdminQueue from "@/components/AdminQueue";
 import AdminPlaces from "@/components/AdminPlaces";
 import AdminPending from "@/components/AdminPending";
 import AdminBulk from "@/components/AdminBulk";
-import AdminGoogleUsage from "@/components/AdminGoogleUsage";
 import AdminContributors from "@/components/AdminContributors";
 export const metadata: Metadata = { title: "Moderation", robots: { index: false } };
 export default function Admin() {
@@ -13,7 +12,6 @@ export default function Admin() {
       <section className="space-y-4"><h2 className="text-2xl font-semibold tracking-tight">Bulk upload</h2><AdminBulk /></section>
       <section className="space-y-4"><h2 className="text-2xl font-semibold tracking-tight">Pending imported places</h2><AdminPending /></section>
       <section className="space-y-4"><h2 className="text-2xl font-semibold tracking-tight">Contributors</h2><AdminContributors /></section>
-      <section className="space-y-4"><h2 className="text-2xl font-semibold tracking-tight">Google Maps usage</h2><AdminGoogleUsage /></section>
       <section className="space-y-4"><h2 className="text-2xl font-semibold tracking-tight">Edit or delete places</h2><AdminPlaces /></section>
     </main>
   );

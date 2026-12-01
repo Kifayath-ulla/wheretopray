@@ -7,7 +7,6 @@ import { PLACE_TYPES, type Place, type PlaceType } from "@/lib/types";
 import { distanceKm, LOCATION_FIX_MAX_AGE_MS } from "@/lib/geo";
 import { qiblaBearing } from "@/lib/qibla";
 import { pickNextJamaat, fmtClock } from "@/lib/jamaatPick";
-const GoogleLookup = dynamic(() => import("./GoogleLookup"), { ssr: false });
 import { IconFilter, IconLocate, IconMap, IconPhone, IconPin, IconSearch } from "./ui/Icons";
 import GoogleDirections from "./GoogleDirections";
 import { googleDirectionsUrl } from "@/lib/directions";
@@ -42,9 +41,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
     setPlaces([...loaded.current.values()]);
   }, []);
   const bboxTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
-  const [view, setView] = useState<[number, number, number, number] | null>(null);
   const onMoveEnd = useCallback((b: [number, number, number, number], zoom: number) => {
-    setView(b);
     if (zoom < 8) return;
     if (bboxTimer.current) clearTimeout(bboxTimer.current);
     bboxTimer.current = setTimeout(async () => {
@@ -236,7 +233,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
           <button type="submit" disabled={searching} className={mobileList ? "btn btn-secondary h-14 shrink-0 px-4 text-base" : "btn btn-secondary h-12 px-5 text-base"}>{mobileList ? "Search" : "Go"}</button>
         </form>
       )}
-      {locMsg && <p className="rounded-xl bg-amber-500/10 px-3 py-2.5 text-sm text-amber-700 dark:text-amber-300" role="status">{locMsg}</p>}
+      {locMsg && <p className="rounded-xl bg-warn-soft px-3 py-2.5 text-sm text-warn" role="status">{locMsg}</p>}
       {me && (
         <div className="segmented w-full" role="group" aria-label="Search radius">
           {RADII.map((r) => (
@@ -306,7 +303,6 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
             </div>
             {me && filtered.length === 0 && <p className="rounded-2xl bg-surface p-5 text-center text-base text-ink-2">Nothing within {radius} km. Try a bigger radius.</p>}
             {listCards}
-            <GoogleLookup bbox={view} q={q} />
             <p className="pt-2 text-center text-sm">
               {city === "Bengaluru" && (
                 <>
@@ -357,7 +353,7 @@ export default function Explorer({ places: initial, center, city, openMap }: { p
           <VirtualList
             items={filtered} me={!!me} radius={radius} onSelect={select} selSlug={selSlug}
             selectedCard={selected && <Selected p={selected} onClose={() => setSelSlug(null)} />}
-            header={jamaatCard} footer={<GoogleLookup bbox={view} q={q} />}
+            header={jamaatCard}
           />
         </BottomSheet>
       </div>
@@ -493,7 +489,7 @@ function Selected({ p, onClose }: { p: Place; onClose: () => void }) {
         </div>
         <button type="button" onClick={onClose} className="min-h-12 min-w-12 text-sm font-semibold text-accent-text" aria-label="Close selected place">Close</button>
       </div>
-      {note && (p.location_quality === "approximate" || p.location_quality === "listing") && <p className="mt-2 text-sm text-amber-700 dark:text-amber-300">{note}</p>}
+      {note && (p.location_quality === "approximate" || p.location_quality === "listing") && <p className="mt-2 text-sm text-warn">{note}</p>}
       <div className="mt-2 flex flex-wrap gap-2">
         <GoogleDirections place={p} className="btn btn-primary min-h-12 px-4 text-sm" />
         {tel && <a href={tel} className="chip min-h-12 px-4 text-sm">Call</a>}
@@ -525,7 +521,7 @@ const Row = memo(function Row({ p, onSelect, active, top }: { p: Place & { _d?: 
   );
 });
 
-function VirtualList({ items, me, radius, selectedCard, header, footer, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; selectedCard: React.ReactNode; header: React.ReactNode; footer: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
+function VirtualList({ items, me, radius, selectedCard, header, onSelect, selSlug }: { items: (Place & { _d?: number })[]; me: boolean; radius: number; selectedCard: React.ReactNode; header: React.ReactNode; onSelect: (slug: string) => void; selSlug: string | null }) {
   const ref = useRef<HTMLDivElement>(null);
   const headerRef = useRef<HTMLDivElement>(null);
   const [scrollTop, setScrollTop] = useState(0);
@@ -559,7 +555,6 @@ function VirtualList({ items, me, radius, selectedCard, header, footer, onSelect
         ))}
       </ul>
       {me && items.length === 0 && <p className="p-6 text-center text-base text-ink-2">Nothing within {radius} km. Try a bigger radius.</p>}
-      {footer}
     </div>
   );
 }

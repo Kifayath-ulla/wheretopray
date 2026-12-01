@@ -35,12 +35,12 @@ export default async function Share() {
         <figure className="card p-5 text-center">
           <div className="mx-auto w-60" dangerouslySetInnerHTML={{ __html: qrAdd }} />
           <figcaption className="mt-2 font-medium">Scan to add your masjid</figcaption>
-          <p className="text-xs text-gray-500">{SITE.replace("https://", "")}/add</p>
+          <p className="text-xs text-ink-3">{SITE.replace("https://", "")}/add</p>
         </figure>
         <figure className="card p-5 text-center">
           <div className="mx-auto w-60" dangerouslySetInnerHTML={{ __html: qrHome }} />
           <figcaption className="mt-2 font-medium">Scan to find a place to pray</figcaption>
-          <p className="text-xs text-gray-500">{SITE.replace("https://", "")}</p>
+          <p className="text-xs text-ink-3">{SITE.replace("https://", "")}</p>
         </figure>
       </div>
     </main>
