@@ -50,6 +50,13 @@ try {
     if (width === 390) await page.getByRole('button', { name: 'List', exact: true }).click();
     await expect(search).toHaveValue('Abdul Gafoor');
     await expect(page.getByTestId('results').getByRole('listitem')).toHaveCount(1);
+    const filtersTrigger = page.getByRole('button', { name: /^Filters/ });
+    await filtersTrigger.click();
+    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    const area = sheet.getByRole('combobox', { name: 'Filter by area' });
+    await area.selectOption({ label: await area.locator('option').nth(1).textContent() });
+    await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(filtersTrigger).toBeFocused();
     await search.fill('560099');
     await search.press('Enter');
     await expect(page.getByText('Test landmark, Mumbai', { exact: true })).toBeVisible();
@@ -57,10 +64,11 @@ try {
     await expect(page.getByTestId('nearest-jamaat')).toBeVisible();
 
     await page.getByRole('button', { name: /^Filters/ }).click();
-    const sheet = page.getByRole('dialog', { name: 'Filters' });
+    await expect(area).toHaveValue('');
     await sheet.getByRole('button', { name: 'Has jamaat times', exact: true }).click();
     await sheet.getByRole('button', { name: "Women's area", exact: true }).click();
     await sheet.getByRole('button', { name: 'Done', exact: true }).click();
+    await expect(filtersTrigger).toBeFocused();
     await expect(count).toHaveText('1 places within 2 km');
     await page.getByRole('button', { name: /^Filters/ }).click();
     await sheet.getByRole('button', { name: 'Parking', exact: true }).click();
@@ -71,6 +79,7 @@ try {
     await sheet.getByRole('button', { name: 'Clear filters', exact: true }).click();
     await page.keyboard.press('Escape');
     await expect(sheet).toHaveCount(0);
+    await expect(filtersTrigger).toBeFocused();
 
     lookupError = true;
     await search.fill('failed lookup area'); await search.press('Enter');
@@ -91,8 +100,11 @@ try {
     data = [{ ...record, lat: 20.105 }];
     await search.fill('farther landmark'); await search.press('Enter');
     await expect(page.getByTestId('empty-results')).toContainText('No listed places within 2 km');
+    if (width === 390) await page.getByRole('button', { name: 'Map', exact: true }).click();
     await page.getByRole('button', { name: 'Show more - within 5 km', exact: true }).click();
     await expect(count).toHaveText('1 places within 5 km');
+    await expect(page.getByLabel('1 prayer places on map', { exact: true })).toBeVisible();
+    if (width === 390) await page.getByRole('button', { name: 'List', exact: true }).click();
     hit.lat = '19.07';
     // Explicit browser failure, separate from denied permission and the stalled-watch regression.
     const failing = await browser.newPage({ viewport: { width, height: 844 } });
