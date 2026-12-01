@@ -61,6 +61,8 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
   }
   useEffect(() => {
     if (!enabled) return;
+    setTyped({ lat: "", lng: "" });
+    setPending(false);
     let center = initial ?? { lat: 12.9716, lng: 77.5946 };
     if (!initial) {
       try {

@@ -18,6 +18,7 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
   const attempt = useRef<{ key: string; payload: Record<string, FormDataEntryValue> } | undefined>(undefined);
   const needsLocation = kind === "new_place" || (!timingOnly && issue === "Wrong location");
   const location = useContributionLocation(needsLocation, () => { attempt.current = undefined; }, point, kind === "new_place");
+  const locationBlocked = needsLocation && (location.pending || (!location.coordinates && (kind === "new_place" || !!location.typed.lat.trim() || !!location.typed.lng.trim())));
   const tsEl = useRef<HTMLDivElement>(null);
   const tsToken = useRef("");
   const tsId = useRef<string | undefined>(undefined);
@@ -33,7 +34,7 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
 
   async function onSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (busy || (needsLocation && (!location.coordinates || location.pending))) return;
+    if (busy || locationBlocked) return;
     if (TS_KEY && !tsToken.current) { setErr("Please complete the captcha."); return; }
     const payload = Object.fromEntries(new FormData(e.currentTarget).entries());
     if (needsLocation && location.coordinates) Object.assign(payload, location.coordinates);
@@ -139,8 +140,8 @@ export default function SubmissionForm({ kind, placeId, placeName, prefill, timi
       <label className="block space-y-1.5"><span className="text-sm text-ink-2">{kind === "fix" ? "Correction details (required)" : "Notes (optional)"}</span><textarea name="notes" maxLength={800} placeholder={timingOnly ? "Timing details (required)" : kind === "fix" ? "What should be corrected? *" : "Notes (iqama times, facilities, who runs it)"} required={kind === "fix"} minLength={kind === "fix" ? 5 : undefined} defaultValue={prefill ? "Jamaat times have changed: " : undefined} className="w-full px-4 py-3 text-base" rows={3} /></label>
       <label className="block space-y-1.5"><span className="text-sm text-ink-2">Your email (optional)</span><input name="contact" type="email" maxLength={120} placeholder="Your email (optional)" className={field} /></label>
       {TS_KEY && <div ref={tsEl} />}
-      {needsLocation && !location.coordinates && <p className="text-sm text-ink-2">Use GPS, place the pin or enter both coordinates before submitting.</p>}
-      <button disabled={busy || (needsLocation && (!location.coordinates || location.pending))} className="btn btn-primary min-h-12 w-full">{busy ? "Sending..." : kind === "new_place" ? "Add this place" : "Submit"}</button>
+      {needsLocation && !location.coordinates && <p className="text-sm text-ink-2">{kind === "new_place" ? "Use GPS, place the pin or enter both coordinates before submitting." : "Leave the pin unchanged for an address-only correction. To move it, use GPS, place the pin or enter both valid coordinates."}</p>}
+      <button disabled={busy || locationBlocked} className="btn btn-primary min-h-12 w-full">{busy ? "Sending..." : kind === "new_place" ? "Add this place" : "Submit"}</button>
       <p className="text-center text-xs text-ink-3">Every submission is reviewed before it goes live.</p>
       {err && <p role="alert" className="text-sm text-danger">{err}</p>}
     </form>
