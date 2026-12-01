@@ -182,8 +182,11 @@ export default function Explorer({ places: initial, center, city, openMap, loadF
     ? "No data here yet. Help us add places here."
     : !filtered.length ? dq || activeCount
       ? "No places match your search or filters. Try another name or clear filters."
-      : `No listed places within ${radius} km. Show more to look farther away.` : null;
+      : `No listed places within ${radius} km. ${nextRadius ? "Show more to look farther away." : "Search another area to look farther away."}` : null;
   const map = <PlaceMap places={filtered} center={center} me={me ? [me.lat, me.lng] : null} meAcc={me?.acc} radiusKm={me ? radius : undefined} selected={selected} onSelect={setSelSlug} onMoveEnd={onMoveEnd} />;
+  const radiusControl = me && dataState === "ready" && (nextRadius
+    ? <button type="button" onClick={() => setRadius(nextRadius)} className="btn btn-secondary min-h-12 w-full text-sm">Show more - within {nextRadius} km</button>
+    : <p className="text-center text-sm text-ink-2">Showing up to 10 km. Search another area to look farther.</p>);
 
   return (
     <main className="fixed inset-x-0 bottom-[var(--tabbar-h)] top-[var(--header-h)] flex min-h-0 bg-canvas">
@@ -217,11 +220,11 @@ export default function Explorer({ places: initial, center, city, openMap, loadF
               {jamaat && dataState === "ready" && <NearestJamaatCard jamaat={jamaat} radius={radius} places={filtered} />}
               {emptyMessage && <div className="rounded-2xl border border-hairline bg-surface p-4 text-sm text-ink-2" data-testid="empty-results">{emptyMessage}{!nearby.length && <Link href="/submit" className="mt-2 block min-h-11 font-semibold text-accent-text">Add a place</Link>}</div>}
               <PlaceResults key={resultKey} items={filtered} now={now} />
-              {me && nextRadius && dataState === "ready" && <button type="button" onClick={() => setRadius(nextRadius)} className="btn btn-secondary min-h-12 w-full text-sm">Show more - within {nextRadius} km</button>}
-              {me && !nextRadius && <p className="text-center text-sm text-ink-2">Showing up to 10 km. Search another area to look farther.</p>}
+              {radiusControl}
               <p className="pt-3 text-xs text-ink-3">© <a href="https://www.openstreetmap.org/copyright" className="underline">OpenStreetMap contributors</a> and other open data, plus community submissions. <Link href="/about" className="underline">Data credits</Link></p>
             </div>}
           {mapShown && !desktop && emptyMessage && <p className="p-4 text-sm text-ink-2">{emptyMessage}</p>}
+          {mapShown && !desktop && radiusControl && <div className="p-4">{radiusControl}</div>}
         </div>
       </aside>
       {mapShown && desktop && <section className="relative min-w-0 flex-1" aria-label="Results map">{map}{selected && <div className="absolute inset-x-4 bottom-4 mx-auto max-w-md"><Selected p={selected} onClose={() => setSelSlug(null)} /></div>}</section>}
