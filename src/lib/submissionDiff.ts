@@ -1,5 +1,6 @@
 import type { Submission } from "./data";
 import type { Place } from "./types";
+import { jamaatPrefill, parseClock } from "./jamaatPick";
 
 export type QueueSubmission = Submission & { current_place: Place | null };
 const fields: Record<string, string> = {
@@ -13,13 +14,16 @@ const display = (value: unknown) => value == null || value === "" ? "Not recorde
 /** Compare only submitted, nonblank fields: omitted timings never mean deletion. */
 export function submissionDiff(s: QueueSubmission) {
   const current = s.current_place;
+  const timings = current ? jamaatPrefill(current) : {};
   const rows: { key: string; label: string; before: string; after: string; manual: boolean }[] = [];
   for (const [key, value] of Object.entries(s.payload)) {
     if (value == null || String(value).trim() === "") continue;
-    const prayer = key.startsWith("jamaat_") ? key.slice(7) : null;
+    const prayer = /^jamaat_(fajr|zuhr|asr|maghrib|isha)$/.test(key) ? key.slice(7) : null;
     if (!(key in fields) && !prayer) continue;
-    const previous = prayer ? (prayer === "zuhr" ? current?.iqama_times?.zuhr ?? current?.iqama_times?.dhuhr ?? current?.iqama_times?.Zuhr : current?.iqama_times?.[prayer]) : current?.[key as keyof Place];
-    const before = display(previous), after = display(value);
+    const previous = prayer ? timings[prayer] : key === "jumuah_time" ? timings.jumuah : current?.[key as keyof Place];
+    const minutes = prayer || key === "jumuah_time" ? parseClock(String(value)) : null;
+    const normalized = minutes == null ? value : `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+    const before = display(previous), after = display(normalized);
     if (before === after) continue;
     rows.push({ key, label: fields[key] ?? `${prayer} jamaat`, before, after, manual: s.kind === "fix" && !prayer && !automaticFixFields.has(key) });
   }
