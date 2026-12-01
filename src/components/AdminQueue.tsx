@@ -1,5 +1,5 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { Submission } from "@/lib/data";
 import { submissionDiff, submissionPoint, type QueueSubmission } from "@/lib/submissionDiff";
 import PlaceSpot from "./PlaceSpotLazy";
@@ -31,7 +31,9 @@ export default function AdminQueue() {
   const [busy, setBusy] = useState(false);
   const [filter, setFilter] = useState("pending");
   const [err, setErr] = useState("");
+  const errorRef = useRef<HTMLParagraphElement>(null);
   useEffect(() => { setToken(sessionStorage.getItem("wtp_admin") ?? ""); }, []);
+  useEffect(() => { if (err) errorRef.current?.scrollIntoView({ block: "nearest" }); }, [err]);
 
   async function load(tk = token) {
     setBusy(true); setErr("");
@@ -64,7 +66,7 @@ export default function AdminQueue() {
         <input type="password" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Admin token" placeholder="Admin token" className="h-12 min-w-0 flex-1 px-4 text-[15px]" />
         <button disabled={busy} onClick={() => load()} className="btn btn-primary text-sm">Load queue</button>
       </div>
-      {err && <p role="alert" className="text-sm text-danger">{err}</p>}
+      {err && <p ref={errorRef} role="alert" className="text-sm text-danger">{err}</p>}
       {items && <label className="flex items-center gap-3 text-sm">Show<select className="h-12 px-3" value={filter} onChange={(e) => setFilter(e.target.value)}><option value="pending">Pending ({items.filter((s) => s.status === "pending").length})</option><option value="all">All submissions</option><option value="approved">Approved</option><option value="rejected">Rejected</option></select></label>}
       {items && items.length === 0 && <p className="text-sm text-ink-3">Queue is empty.</p>}
       {items && items.length > 0 && !items.some((s) => filter === "all" || s.status === filter) && <p className="text-sm text-ink-2">No {filter} submissions.</p>}
