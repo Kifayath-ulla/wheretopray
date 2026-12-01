@@ -34,7 +34,7 @@ export default async function City({ params }: Props) {
       <p className="text-xs text-ink-3"><Link href="/directory" className="underline">Directory</Link> / {c.state}</p>
       <h1 className="page-title">Mosques, dargahs and prayer rooms in {c.city}</h1>
       <p className="mt-2 text-ink-2">{places.length} places listed. {PLACE_TYPES.map((t) => [t, places.filter((p) => p.type === t.value).length] as const).filter(([, n]) => n).map(([t, n]) => `${n} ${t.label.toLowerCase()}`).join(", ")}.</p>
-      <p className="mt-1 text-sm"><Link href={cityMapHref(c.city)} className="font-medium text-accent-text hover:underline">Open the map</Link> - missing a place? <Link href="/add" className="font-medium text-accent-text hover:underline">Add it</Link>.</p>
+      <p className="mt-1 text-sm"><Link href={cityMapHref(c.city)} className="font-medium text-accent-text hover:underline">Open the map</Link> - missing a place? <Link href="/submit" className="font-medium text-accent-text hover:underline">Add it</Link>.</p>
       <CityListings places={places.map(({ id, slug, name, name_local, address, area, type, lat, lng }) => ({ id, slug, name, name_local, address, area, type, lat, lng }))} />
       <p className="mt-8 text-xs text-ink-3">Data © OpenStreetMap contributors (ODbL), Overture Maps Foundation (CDLA-Permissive-2.0 / ODbL), Wikidata (CC0), community submissions.</p>
     </main>

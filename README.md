@@ -28,7 +28,7 @@ No credentials are needed to browse the bundled Bengaluru data. Copy `.env.examp
 
 - **Find (`/`)**: search, filters, Near me and the map.
 - **Qibla (`/qibla`)**: bearing to the Kaaba from your location.
-- **Add (`/add`)**: drop a pin and suggest a place for moderation. The old `/submit` URL redirects here.
+- **Add (`/add`, `/submit`)**: drop a pin for a quick suggestion, or use the full form to enter coordinates and facilities. Both go through moderation.
 - **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
 - **Place details (`/place/[slug]`)**: directions, prayer times and corrections.
 
@@ -46,4 +46,4 @@ With the local app running, run `npx playwright install chromium` or set `CHROMI
 
 - `node scripts/desktop-near-me-test.mjs` checks desktop location and pincode flows.
 - `npm run test:qibla` checks Qibla.
-- `node --test scripts/submission-retry-test.mjs` checks submission retries and the legacy redirect. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.
+- `node --test scripts/submission-retry-test.mjs` checks retries on both submission forms. Run without Turnstile keys. Submission requests are intercepted and nothing is stored.

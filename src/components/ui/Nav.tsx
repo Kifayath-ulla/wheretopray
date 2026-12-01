@@ -7,7 +7,7 @@ import { IconCompass, IconList, IconMap, IconPlus, Logo } from "./Icons";
 const TABS = [
   { href: "/", label: "Find", Icon: IconMap, match: (p: string) => p === "/" || p.startsWith("/place") },
   { href: "/qibla", label: "Qibla", Icon: IconCompass, match: (p: string) => p.startsWith("/qibla") },
-  { href: "/add", label: "Add", Icon: IconPlus, match: (p: string) => p.startsWith("/add") },
+  { href: "/add", label: "Add", Icon: IconPlus, match: (p: string) => p.startsWith("/add") || p.startsWith("/submit") },
   { href: "/directory", label: "Directory", Icon: IconList, match: (p: string) => p.startsWith("/directory") || p.startsWith("/city") },
 ];
 
