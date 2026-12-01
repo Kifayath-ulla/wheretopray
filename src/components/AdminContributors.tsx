@@ -14,7 +14,7 @@ export default function AdminContributors() {
   return (
     <div className="space-y-3 text-sm">
       <button onClick={load} className="btn btn-tinted">Show contributors</button>
-      {err && <p className="text-xs text-red-700">{err}</p>}
+      {err && <p className="text-xs text-danger">{err}</p>}
       {rows && (rows.length === 0 ? <p className="text-ink-2">No sign-ups yet.</p> : (
         <ul className="divide-y divide-[var(--hairline)] overflow-hidden rounded-2xl border border-hairline bg-surface">
           {rows.map((c) => (

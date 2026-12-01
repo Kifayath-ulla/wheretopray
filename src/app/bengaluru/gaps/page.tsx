@@ -58,7 +58,7 @@ export default async function Gaps() {
                   <p className="font-semibold">{w.properties.name}</p>
                   <p className="mt-0.5 text-sm text-ink-2">Ward {w.properties.no} · Bengaluru</p>
                 </div>
-                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${w.properties.count === 0 ? "bg-amber-100 text-amber-900 dark:bg-amber-500/15 dark:text-amber-200" : "bg-surface-2 text-ink-2"}`}>
+                <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${w.properties.count === 0 ? "bg-warn-soft text-warn" : "bg-surface-2 text-ink-2"}`}>
                   {w.properties.count === 0 ? "0 listed" : `${w.properties.count} listed`}
                 </span>
               </div>
@@ -69,7 +69,7 @@ export default async function Gaps() {
           ))}
         </ul>
       </section>
-      <p className="text-xs text-gray-500">Ward boundaries: BBMP 2023 wards (KGIS) via <a className="underline" href="https://github.com/datameet/Municipal_Spatial_Data">Datameet Municipal Spatial Data</a>. Counts refresh every 10 minutes.</p>
+      <p className="text-xs text-ink-3">Ward boundaries: BBMP 2023 wards (KGIS) via <a className="underline" href="https://github.com/datameet/Municipal_Spatial_Data">Datameet Municipal Spatial Data</a>. Counts refresh every 10 minutes.</p>
     </main>
   );
 }

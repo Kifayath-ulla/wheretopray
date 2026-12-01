@@ -54,12 +54,12 @@ export default function AdminPending() {
         <button onClick={load} className="btn btn-primary text-sm">Load pending</button>
         {items && <input value={filter} onChange={(e) => setFilter(e.target.value)} aria-label="Filter by name, city or state" placeholder="Filter by name, city or state" className="h-11 flex-1 px-4 text-[15px]" />}
       </div>
-      {msg && <p className="text-sm text-amber-700">{msg}</p>}
+      {msg && <p className="text-sm text-warn">{msg}</p>}
       {items && items.length > 0 && (
         <div className="flex flex-wrap gap-2 text-sm">
           <button onClick={() => setSel(new Set(shown.map((p) => p.id)))} className="h-9 px-3 text-sm">Select all shown ({shown.length})</button>
           <button onClick={() => setSel(new Set())} className="h-9 px-3 text-sm">Clear</button>
-          <button onClick={() => approve([...sel])} disabled={!sel.size} className="rounded bg-emerald-700 px-3 py-1 text-white disabled:opacity-40">Approve selected ({sel.size})</button>
+          <button onClick={() => approve([...sel])} disabled={!sel.size} className="rounded bg-accent px-3 py-1 text-on-accent disabled:opacity-40">Approve selected ({sel.size})</button>
         </div>
       )}
       <ul className="max-h-[70vh] divide-y overflow-auto rounded-xl border">
@@ -67,10 +67,10 @@ export default function AdminPending() {
           <li key={p.id} className="flex items-center gap-2 p-2 text-sm">
             <input type="checkbox" checked={sel.has(p.id)} onChange={() => toggle(p.id)} />
             <a className="flex-1" href={`https://www.openstreetmap.org/?mlat=${p.lat}&mlon=${p.lng}#map=18/${p.lat}/${p.lng}`} target="_blank" rel="noreferrer">
-              <b>{p.name}</b> <span className="text-xs text-gray-500">{p.type} - {[p.address, p.city, p.state].filter(Boolean).join(", ")}</span>
+              <b>{p.name}</b> <span className="text-xs text-ink-3">{p.type} - {[p.address, p.city, p.state].filter(Boolean).join(", ")}</span>
             </a>
             <button onClick={() => approve([p.id])} className="chip">Approve</button>
-            <button onClick={() => del(p)} className="chip bg-red-500/10 text-red-600">Junk</button>
+            <button onClick={() => del(p)} className="chip bg-danger/10 text-danger">Junk</button>
           </li>
         ))}
       </ul>

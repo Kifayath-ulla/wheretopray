@@ -29,12 +29,12 @@ export default function AdminQueue() {
         <input type="password" value={token} onChange={(e) => setToken(e.target.value)} aria-label="Admin token" placeholder="Admin token" className="h-11 flex-1 px-4 text-[15px]" />
         <button onClick={() => load()} className="btn btn-primary text-sm">Load queue</button>
       </div>
-      {err && <p className="text-sm text-red-600">{err}</p>}
-      {items && items.length === 0 && <p className="text-sm text-gray-500">Queue is empty.</p>}
+      {err && <p className="text-sm text-danger">{err}</p>}
+      {items && items.length === 0 && <p className="text-sm text-ink-3">Queue is empty.</p>}
       {items?.map((s) => (
         <div key={s.id} className="card p-4 text-sm">
-          <div className="flex justify-between"><b>{title(s)}</b><span className="text-xs text-gray-600">{s.status}</span></div>
-          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-gray-700">{JSON.stringify(s.payload, null, 2)}</pre>
+          <div className="flex justify-between"><b>{title(s)}</b><span className="text-xs text-ink-2">{s.status}</span></div>
+          <pre className="mt-2 overflow-x-auto whitespace-pre-wrap text-xs text-ink-2">{JSON.stringify(s.payload, null, 2)}</pre>
           {s.kind === "timetable" && (
             <div className="mt-2 flex flex-wrap gap-2 text-sm">
               {typeof s.payload.link === "string" && /^https?:\/\//.test(s.payload.link) && <a className="chip" href={s.payload.link} target="_blank" rel="noopener noreferrer nofollow">Open link</a>}

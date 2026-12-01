@@ -42,7 +42,7 @@ export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill
           </div>
         )}
       </div>
-      {state === "error" && <p className="text-sm text-red-600" role="alert">{msg}</p>}
+      {state === "error" && <p className="text-sm text-danger" role="alert">{msg}</p>}
       {changed && <div className="border-t border-hairline pt-4"><SubmissionForm kind="fix" placeId={placeId} placeName={placeName} prefill={prefill} /></div>}
     </section>
   );

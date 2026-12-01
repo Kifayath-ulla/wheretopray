@@ -6,7 +6,7 @@ import { ipHash, validatePayload, verifyTurnstile } from "@/lib/spam";
 
 const MIN_FILL_MS = 3000;
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const ALLOWED = new Set(["name", "type", "address", "area", "city", "state", "country", "lat", "lng", "jumuah_time", "jamaat_fajr", "jamaat_zuhr", "jamaat_asr", "jamaat_maghrib", "jamaat_isha", "women_section", "wudu", "parking", "issue", "notes", "contact", "google_place_id", "access", "access_notes", "opening_hours", "authorized"]);
+const ALLOWED = new Set(["name", "type", "address", "area", "city", "state", "country", "lat", "lng", "jumuah_time", "jamaat_fajr", "jamaat_zuhr", "jamaat_asr", "jamaat_maghrib", "jamaat_isha", "women_section", "wudu", "parking", "issue", "notes", "contact", "access", "access_notes", "opening_hours", "authorized"]);
 
 export async function POST(req: Request) {
   if (!(req.headers.get("content-type") ?? "").includes("application/json")) return NextResponse.json({ error: "Invalid submission" }, { status: 415 });

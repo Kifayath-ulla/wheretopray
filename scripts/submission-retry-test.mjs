@@ -110,18 +110,26 @@ for (const { width, height, isMobile, status, error } of [
         assert.equal(await nameInput.inputValue(), name);
         assert.equal(await extraInput.inputValue(), extraValue);
 
+        const clientRejected = invalidCity && flow.path === "/add";
+        if (clientRejected) assert.equal(requests.length, 0, "client validation prevents an invalid POST");
+
         finishAutofill();
         const autofilled = flow.autofilled(page);
         if (flow.path === "/add") await autofilled.waitFor();
         else await page.waitForFunction((field) => field.value === "Central area", await autofilled.elementHandle());
 
         if (rejected) {
+          if (clientRejected) {
+            const serverRejection = page.waitForResponse((response) => response.url().endsWith("/api/submissions") && response.status() === 400);
+            await Promise.all([serverRejection, submit.click()]);
+            await alert.waitFor();
+          }
           await submit.click();
           await page.getByText(flow.success).waitFor();
           assert.equal(requests.length, 2);
-          assert.equal(requests[0].payload.city, invalidCity ? (flow.path === "/submit" ? "B" : "") : "Bengaluru");
+          assert.equal(requests[0].payload.city, invalidCity && flow.path === "/submit" ? "B" : "Bengaluru");
           assert.equal(requests[1].payload.city, "Bengaluru");
-          assert.equal(requests[0].payload.area, "");
+          assert.equal(requests[0].payload.area, clientRejected ? "Central area" : "");
           assert.equal(requests[1].payload.area, "Central area");
           assert.notEqual(keys[1], keys[0]);
           return;
