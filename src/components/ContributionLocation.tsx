@@ -18,13 +18,14 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
   const [typed, setTyped] = useState({ lat: "", lng: "" });
   const [country, setCountry] = useState("IN");
   const [pending, setPending] = useState(false);
+  const [locating, setLocating] = useState(false);
   const request = useRef(0);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const cityInput = useRef<HTMLInputElement>(null);
   const editRef = useRef(onEdit);
   editRef.current = onEdit;
 
-  function invalidate() { clearTimeout(timer.current); return ++request.current; }
+  function invalidate() { clearTimeout(timer.current); setLocating(false); return ++request.current; }
   async function reverse(point: Point, id: number) {
     try {
       const r = await fetch(`https://nominatim.openstreetmap.org/reverse?format=jsonv2&zoom=18&lat=${point.lat}&lon=${point.lng}`, { headers: { "accept-language": "en" }, signal: AbortSignal.timeout(5000) });
@@ -44,9 +45,12 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
     const id = invalidate();
     setPending(false);
     if (!navigator.geolocation) { setMessage("Your browser has no location. Type coordinates below."); return; }
+    setLocating(true);
     setMessage("Getting your location...");
     navigator.geolocation.getCurrentPosition((p) => {
       if (id !== request.current) return;
+      setLocating(false);
+      setPending(true);
       const point = { lat: +p.coords.latitude.toFixed(6), lng: +p.coords.longitude.toFixed(6) };
       if (userInitiated) editRef.current();
       setGeo({ ...point, acc: Math.round(p.coords.accuracy) });
@@ -56,7 +60,10 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
       setMessage(`Location found (accurate to about ${Math.round(p.coords.accuracy)} m).`);
       void reverse(point, id);
     }, (e) => {
-      if (id === request.current) setMessage(e.code === 1 ? "Location is blocked. Allow location for this site, place a pin or type coordinates below." : "Could not get your location. Place a pin or type coordinates below.");
+      if (id === request.current) {
+        setLocating(false);
+        setMessage(e.code === 1 ? "Location is blocked. Allow location for this site, place a pin or type coordinates below." : "Could not get your location. Place a pin or type coordinates below.");
+      }
     }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 0 });
   }
   useEffect(() => {
@@ -101,7 +108,7 @@ export function useContributionLocation(enabled: boolean, onEdit: () => void, in
     setPin({ ...point, source: "manual" });
     timer.current = setTimeout(() => { void reverse(point, id); }, 1000);
   }
-  return { pin, geo, message, pending, addr: quickAddAddress(automatic, edited), edited, setEdited, country, setCountry, cityInput, coordinates: confirmedPin(pin), locate, move, typed, typeCoordinate };
+  return { pin, geo, message, pending: pending || locating, locating, addr: quickAddAddress(automatic, edited), edited, setEdited, country, setCountry, cityInput, coordinates: confirmedPin(pin), locate, move, typed, typeCoordinate };
 }
 
 export default function ContributionLocation({ location, address = true }: { location: ReturnType<typeof useContributionLocation>; address?: boolean }) {
@@ -109,7 +116,7 @@ export default function ContributionLocation({ location, address = true }: { loc
   const field = "h-12 w-full px-4 text-base";
   return <div className="space-y-3" data-testid="contribution-location">
     <button type="button" onClick={() => l.locate(true)} className="btn btn-secondary min-h-12 w-full">Use my current location</button>
-    <p className="text-sm text-ink-2" role="status">{l.pending ? "Looking up the pin's address..." : l.message}</p>
+    <p className="text-sm text-ink-2" role="status">{l.pending && !l.locating ? "Looking up the pin's address..." : l.message}</p>
     {l.pin && <PinPicker value={l.pin} status={l.pin.source === "seed" ? "Pin not placed" : l.pin.source === "gps" ? "Pin set at your location" : "Pin set"} accuracyM={l.geo?.acc} gps={l.geo} onChange={l.move} />}
     <details className="rounded-xl border border-hairline p-3">
       <summary className="min-h-11 cursor-pointer content-center text-sm font-medium">Enter coordinates instead (no map or location needed)</summary>
