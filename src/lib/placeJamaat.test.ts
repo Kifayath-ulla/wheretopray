@@ -3,7 +3,12 @@ import { test } from "node:test";
 import { placeJamaatRows } from "./placeJamaat";
 import type { Place } from "./types";
 
-const place = { jumuah_time: "1:00 PM, 2:00 PM", iqama_times: { asr: "16:30" } } as Place;
+const place: Place = {
+  id: "test-masjid", slug: "test-masjid", name: "Test Masjid", type: "mosque",
+  lat: 12.973, lng: 77.5946, city: "Bengaluru", state: "Karnataka", country: "IN",
+  source: "test", source_id: "test-masjid", last_verified: "2026-11-30", status: "verified",
+  jumuah_time: "1:00 PM, 2:00 PM", iqama_times: { asr: "16:30" },
+};
 
 test("Friday place details keep approved multiple-session Jumu'ah text alongside daily times", () => {
   assert.deepEqual(placeJamaatRows(place, true), [

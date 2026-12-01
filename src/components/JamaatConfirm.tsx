@@ -37,7 +37,7 @@ export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill
           {stale && <div className="mt-0.5 text-xs text-ink-3">May be outdated - please check locally.</div>}
         </div>
         {state === "done" ? <p className="text-sm font-medium text-accent-text" role="status">Thanks, confirmed.</p> : (
-          <div className="flex items-center gap-2" role="group" aria-label="Are these times still correct?">
+          <div className="flex items-center gap-2" role="group" aria-label={canConfirm ? "Are these times still correct?" : "Add or update jamaat times"}>
             {canConfirm && <><span className="text-sm text-ink-2">Still correct?</span><button onClick={yes} disabled={state === "sending"} className="btn btn-primary px-4 py-2 text-sm disabled:opacity-50">{state === "sending" ? "..." : "Yes"}</button></>}
             <button onClick={() => setChanged((c) => !c)} aria-expanded={changed} className="btn btn-tinted px-4 py-2 text-sm">{canConfirm ? "Changed" : "Add or update times"}</button>
           </div>
