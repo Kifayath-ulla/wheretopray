@@ -272,18 +272,37 @@ const stages={
  },
  async reviews() {
    const cards=desktop.getByTestId('queue-card'), card=cards.filter({hasText:'Masjid-e-Rahimia'});
-   await card.getByRole('button',{name:'Approve',exact:true}).click();
-   const alert=desktop.locator('main > section').first().getByRole('alert');
-   await expect(alert).toHaveText('Could not save review. Check your connection and try again.');
-   await expectAlertInView(alert);
-   await expect(cards).toHaveCount(2);
-   await expect(card.getByRole('button',{name:'Approve',exact:true})).toBeEnabled();
-   await card.getByRole('button',{name:'Reject',exact:true}).click();
-   await expect(alert).toHaveText('Review gateway unavailable. Try again.');
-   await expectAlertInView(alert);
-   await expect(cards).toHaveCount(2); await expect(card.getByText('pending',{exact:true})).toBeVisible();
+   const queue=desktop.locator('main > section').first();
+   const alert=queue.getByRole('alert');
+   const token=queue.getByLabel('Admin token',{exact:true});
+   const loadQueue=queue.getByRole('button',{name:'Load queue',exact:true});
+   for (const [action,message,image] of [
+     ['Approve','Could not save review. Check your connection and try again.','1440-review-network-failure.png'],
+     ['Reject','Review gateway unavailable. Try again.','1440-review-failure.png'],
+   ]) {
+     await expect(card.getByTestId('place-pin')).toBeVisible();
+     await card.getByRole('button',{name:action,exact:true}).click();
+     await expect(alert).toHaveText(message);
+     await Promise.all([alert,token,loadQueue].map(expectUnobscured));
+     await expect(cards).toHaveCount(2);
+     await expect(card.getByText('pending',{exact:true})).toBeVisible();
+     await expect(card.getByRole('button',{name:action,exact:true})).toBeEnabled();
+     await screenshot(desktop,image);
+     // Mouse coordinates deliberately avoid locator.click() scrolling hidden controls into view.
+     const y=await desktop.evaluate(()=>scrollY);
+     await clickViewportCenter(desktop,token);
+     await expect(token).toBeFocused();
+     const before=load;
+     await Promise.all([
+       desktop.waitForResponse(r=>r.url()===`${base}/api/submissions` && r.request().method()==='GET' && r.ok()),
+       clickViewportCenter(desktop,loadQueue),
+     ]);
+     assert.equal(load,before+1);
+     assert.equal(await desktop.evaluate(()=>scrollY),y,'Queue controls must work without another scroll');
+     await expect(alert).toHaveCount(0);
+     console.log(`${action} failure: alert, token and Load queue were unobscured; both controls worked without scrolling.`);
+   }
    assert.deepEqual(review,[{status:'approved'},{status:'rejected'}]);
-   await screenshot(desktop,'1440-review-failure.png');
  },
  async rereview() {
    const cards=desktop.getByTestId('queue-card'), card=cards.filter({hasText:'Masjid-e-Rahimia'});
@@ -304,11 +323,19 @@ const stages={
  },
 };
 
-async function expectAlertInView(alert) {
-  await expect.poll(() => alert.evaluate(el => {
+async function expectUnobscured(target) {
+  await expect.poll(() => target.evaluate(el => {
     const {left,top,width,height,bottom} = el.getBoundingClientRect();
-    return top >= 0 && bottom <= innerHeight && el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
+    const header = document.querySelector('body > header')?.getBoundingClientRect();
+    return top >= Math.max(0,header?.bottom ?? 0) && bottom <= innerHeight
+      && el.contains(document.elementFromPoint(left + width / 2, top + height / 2));
   })).toBe(true);
+}
+
+async function clickViewportCenter(page,target) {
+  const box=await target.boundingBox();
+  assert.ok(box,'Expected a rendered control');
+  await page.mouse.click(box.x+box.width/2,box.y+box.height/2);
 }
 
 // Interactive mode uses the same assertions, but allows a recorder to cue each stage.
