@@ -25,7 +25,7 @@ export default function CommunityJamaat({ place, prefill }: { place: Place; pref
         ) : <p className="text-sm text-ink-2">No community jamaat times for today yet.{hasTimes ? " Jumu'ah times are shown on Fridays." : " Pray here? Add the times you know."}</p>}
         <p className="text-xs text-ink-3">Added by people who pray here, not calculated. Please confirm locally.</p>
       </div>
-      {hasTimes ? <div id="jamaat-timings" tabIndex={-1} className="scroll-mt-24"><JamaatConfirm placeId={place.id} placeName={place.name} confirmedAt={place.jamaat_confirmed_at} prefill={prefill} embedded /></div> : <JamaatTimingForm placeId={place.id} placeName={place.name} embedded />}
+      {hasTimes ? <div id="jamaat-timings" tabIndex={-1} className="scroll-mt-24"><JamaatConfirm placeId={place.id} placeName={place.name} confirmedAt={place.jamaat_confirmed_at} prefill={prefill} canConfirm={slots.length > 0} embedded /></div> : <JamaatTimingForm placeId={place.id} placeName={place.name} embedded />}
     </section>
   );
 }

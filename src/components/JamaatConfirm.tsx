@@ -6,7 +6,7 @@ const STALE_DAYS = 60;
 const fmtDate = (iso: string) => new Date(iso).toLocaleDateString("en-IN", { day: "numeric", month: "short", year: "numeric", timeZone: "Asia/Kolkata" });
 
 /** "Still correct?" for community jamaat times. Never shows or invents times itself: it only confirms or opens the fix form. */
-export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill, embedded = false }: { placeId: string; placeName: string; confirmedAt?: string | null; prefill: Record<string, string>; embedded?: boolean }) {
+export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill, embedded = false, canConfirm = true }: { placeId: string; placeName: string; confirmedAt?: string | null; prefill: Record<string, string>; embedded?: boolean; canConfirm?: boolean }) {
   const [at, setAt] = useState(confirmedAt ?? null);
   const [state, setState] = useState<"idle" | "sending" | "done" | "error">("idle");
   const [msg, setMsg] = useState("");
@@ -38,9 +38,8 @@ export default function JamaatConfirm({ placeId, placeName, confirmedAt, prefill
         </div>
         {state === "done" ? <p className="text-sm font-medium text-accent-text" role="status">Thanks, confirmed.</p> : (
           <div className="flex items-center gap-2" role="group" aria-label="Are these times still correct?">
-            <span className="text-sm text-ink-2">Still correct?</span>
-            <button onClick={yes} disabled={state === "sending"} className="btn btn-primary px-4 py-2 text-sm disabled:opacity-50">{state === "sending" ? "..." : "Yes"}</button>
-            <button onClick={() => setChanged((c) => !c)} aria-expanded={changed} className="btn btn-tinted px-4 py-2 text-sm">Changed</button>
+            {canConfirm && <><span className="text-sm text-ink-2">Still correct?</span><button onClick={yes} disabled={state === "sending"} className="btn btn-primary px-4 py-2 text-sm disabled:opacity-50">{state === "sending" ? "..." : "Yes"}</button></>}
+            <button onClick={() => setChanged((c) => !c)} aria-expanded={changed} className="btn btn-tinted px-4 py-2 text-sm">{canConfirm ? "Changed" : "Add or update times"}</button>
           </div>
         )}
       </div>
