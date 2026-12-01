@@ -32,10 +32,10 @@ try {
 
   await page.goto(base);
   const panel = page.getByRole('complementary', { name: 'Places' });
-  await panel.getByRole('button', { name: 'Near me' }).click();
-  const status = panel.getByRole('status').filter({ hasText: 'You declined location access' });
+  await panel.getByRole('button', { name: 'Use my location' }).click();
+  const status = panel.getByRole('status').filter({ hasText: 'Location is off.' });
   await status.waitFor({ state: 'visible', timeout: 5000 });
-  const pincode = panel.getByRole('textbox', { name: 'Area or pincode' });
+  const pincode = panel.getByRole('textbox', { name: 'Search name, area, pincode or landmark' });
   await pincode.waitFor({ state: 'visible' });
   if (shots) {
     await page.locator('.maplibregl-canvas').waitFor();
@@ -43,12 +43,10 @@ try {
   }
 
   await pincode.fill('560001');
-  await panel.getByRole('button', { name: 'Go', exact: true }).click();
+  await panel.getByRole('button', { name: 'Search', exact: true }).click();
   await panel.getByText('Cubbon Park, Bengaluru', { exact: true }).waitFor();
-  const radius = panel.getByRole('group', { name: 'Search radius' });
-  await radius.getByRole('button', { name: '2 km', pressed: true }).waitFor();
-  await radius.getByRole('button', { name: '5 km' }).click();
-  await radius.getByRole('button', { name: '5 km', pressed: true }).waitFor();
+  const radius = panel.getByRole('button', { name: 'Show more - within 5 km', exact: true });
+  await radius.click();
   await panel.getByText(/places within 5 km/).waitFor();
   const jamaat = panel.getByTestId('nearest-jamaat');
   await jamaat.getByRole('heading', { name: 'Example Masjid' }).waitFor();
@@ -57,21 +55,21 @@ try {
     await page.screenshot({ path: join(shots, 'desktop-near-me-pincode.png') });
   }
 
-  await panel.getByRole('button', { name: 'Clear', exact: true }).click();
-  await radius.waitFor({ state: 'hidden' });
+  await panel.getByRole('button', { name: 'Clear search', exact: true }).click();
+  await panel.getByRole('button', { name: /Show more - within/ }).waitFor({ state: 'hidden' });
   await jamaat.waitFor({ state: 'hidden' });
   console.log('PASS: desktop Near me denial, pincode, radius, jamaat and clear');
 
   await page.setViewportSize({ width: 1440, height: 600 });
   await pincode.fill('560001');
-  await panel.getByRole('button', { name: 'Go', exact: true }).click();
+  await panel.getByRole('button', { name: 'Search', exact: true }).click();
   await jamaat.getByRole('heading', { name: 'Example Masjid' }).waitFor();
   if (shots) await page.screenshot({ path: join(shots, 'desktop-near-me-short-pincode.png') });
   const resultHeight = await panel.getByTestId('results').evaluate((el) => el.clientHeight);
   assert.ok(resultHeight >= 120, `Short desktop results scroller is only ${resultHeight}px high`);
   await jamaat.getByRole('link', { name: 'Directions' }).click({ trial: true, timeout: 4000 });
   if (shots) await page.screenshot({ path: join(shots, 'desktop-near-me-short-jamaat.png') });
-  await panel.getByRole('button', { name: /Example Masjid/ }).click({ trial: true, timeout: 4000 });
+  await panel.getByRole('link', { name: /Example Masjid/ }).last().click({ trial: true, timeout: 4000 });
   console.log('PASS: jamaat and result row reachable at 1440×600');
 
   const stalled = await browser.newPage({ viewport: { width: 1440, height: 900 } });
@@ -83,13 +81,13 @@ try {
   });
   await stalled.goto(base);
   const stalledPanel = stalled.getByRole('complementary', { name: 'Places' });
-  await stalledPanel.getByRole('button', { name: 'Near me' }).click();
+  await stalledPanel.getByRole('button', { name: 'Use my location' }).click();
   const stalledStatus = stalledPanel.getByRole('status');
   await stalledStatus.filter({ hasText: 'Finding you...' }).waitFor({ timeout: 5000 });
   await stalled.clock.fastForward(20_000);
   assert.equal(await stalled.evaluate(() => window.clearedWatch), 17);
   await stalledStatus.filter({ hasText: 'Location timed out' }).waitFor({ timeout: 4000 });
-  await stalledPanel.getByRole('textbox', { name: 'Area or pincode' }).waitFor({ state: 'visible' });
+  await stalledPanel.getByRole('textbox', { name: 'Search name, area, pincode or landmark' }).waitFor({ state: 'visible' });
   if (shots) await stalled.screenshot({ path: join(shots, 'desktop-near-me-timeout.png') });
   console.log('PASS: stalled desktop geolocation watch times out with a pincode fallback');
 } finally {

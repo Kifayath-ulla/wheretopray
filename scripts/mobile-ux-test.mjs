@@ -48,7 +48,7 @@ async function checkPincode(browser) {
     });
     await page.goto(BASE, { waitUntil: 'domcontentloaded' });
     await page.locator('html.app-lock').waitFor({ state: 'attached' });
-    const search = page.getByPlaceholder('Or search an area or pincode');
+    const search = page.getByRole('textbox', { name: 'Search name, area, pincode or landmark' });
     await search.fill('560001');
     await search.press('Enter');
     const count = page.getByText(/^[\d,]+ places(?: within \d+ km)?$/).filter({ visible: true });
@@ -59,53 +59,28 @@ async function checkPincode(browser) {
     await nearby.waitFor();
     console.log(`Mobile pincode 560001: ${await count.textContent()}`);
 
-    async function applyNameFilter(term = 'nonexistent name') {
-      await page.getByRole('button', { name: 'Map', exact: true }).click();
-      await page.getByRole('textbox', { name: 'Search mosques, areas', exact: true }).fill(term);
-      await page.getByRole('button', { name: 'List', exact: true }).click();
-    }
-
-    await applyNameFilter();
+    // The same textbox now searches names in List; no trip through Map is needed.
+    await search.fill('nonexistent name');
     await count.filter({ hasText: /^0 places within 2 km$/ }).waitFor();
+    await page.getByRole('button', { name: 'Clear search', exact: true }).click();
     await search.fill('Sampangirama Nagar');
-    await page.getByRole('button', { name: 'Search', exact: true }).click();
-    await page.getByText('Near Sampangirama Nagar, Bengaluru', { exact: true }).filter({ visible: true }).waitFor();
+    await search.press('Enter');
+    await page.getByText('Near Sampangirama Nagar, Bengaluru', { exact: true }).waitFor();
     await nearby.waitFor();
     assert.deepEqual(lookups, ['560001', 'Sampangirama Nagar']);
-    console.log(`Mobile area search after name filter: ${await count.textContent()}`);
+    console.log('Mobile: one search replaces the previous name filter with the chosen area.');
 
-    await applyNameFilter();
-    const nameFilter = page.getByText('Name: nonexistent name', { exact: true });
-    await nameFilter.waitFor({ timeout: 5000 }).catch(async () => {
-      assert.fail(`Mobile List shows "${await count.textContent()}" without identifying the Map name filter.`);
-    });
-    await page.getByRole('button', { name: 'Clear name filter', exact: true }).click();
-    await nameFilter.waitFor({ state: 'hidden' });
-    await nearby.waitFor();
-
-    await applyNameFilter();
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    await page.getByRole('button', { name: 'Clear filters', exact: true }).click();
-    await nameFilter.waitFor({ state: 'hidden' });
-    await nearby.waitFor();
-    console.log(`Mobile List clears the Map name filter: ${await count.textContent()}`);
-
-    await page.getByRole('button', { name: /^Filters/ }).click();
-    const place = page.locator('.sheet-scroll').first().locator('a[href^="/place/"]').first();
-    const placeName = (await place.innerText()).split('\n')[0].trim();
-    await applyNameFilter(placeName);
     await page.setViewportSize({ width: 667, height: 375 });
-    await nearby.waitFor();
     for (const target of [
       page.getByRole('button', { name: /^Filters/ }),
       page.getByRole('button', { name: 'Map', exact: true }),
-      page.getByRole('button', { name: 'Clear name filter', exact: true }),
-      place,
+      page.getByRole('button', { name: 'Clear search', exact: true }),
+      page.getByTestId('results').locator('a[href^="/place/"]').first(),
     ]) {
       await target.evaluate((el) => el.scrollIntoView({ block: 'end' }));
       await target.click({ trial: true, timeout: 3000 });
     }
-    console.log(`Mobile landscape (667x375) reaches the controls and results with a name filter: ${await count.textContent()}`);
+    console.log('Mobile landscape (667x375) reaches controls and results.');
   } finally {
     await context.close();
   }
@@ -139,7 +114,7 @@ async function run() {
         await page.waitForTimeout(600);
 
         const locate = page.getByRole('button', { name: /Use my location/i });
-        const search = page.getByLabel('Search an area or pincode');
+        const search = page.getByRole('textbox', { name: 'Search name, area, pincode or landmark' });
         if (!(await locate.isVisible())) note.issues.push('Use my location not visible');
         if (!(await search.isVisible())) note.issues.push('search not visible');
 
@@ -177,7 +152,7 @@ async function run() {
           await page.waitForTimeout(300);
           const women = page.getByRole('button', { name: /Women'?s area/i });
           if (!(await women.first().isVisible())) note.issues.push('filters panel chips not visible');
-          await filters.click();
+          await page.getByRole('dialog').getByRole('button', { name: 'Done', exact: true }).click();
         } else {
           note.issues.push('Filters button missing on mobile');
         }

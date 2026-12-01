@@ -1,11 +1,13 @@
 import assert from 'node:assert/strict';
 import { chromium } from 'playwright';
+import { expect } from 'playwright/test';
 
 const base = process.env.BASE_URL ?? 'http://127.0.0.1:3105';
 const browser = await chromium.launch({ executablePath: process.env.CHROMIUM_PATH, args: ['--enable-unsafe-swiftshader'] });
 try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, reducedMotion: 'reduce' });
   await context.route('**/api/submissions', (route) => route.fulfill({ json: { ok: true } }));
+  await context.route('https://nominatim.openstreetmap.org/reverse?**', (route) => route.fulfill({ json: { address: { city: 'Bengaluru', state: 'Karnataka' } } }));
   const page = await context.newPage();
   const cdp = await context.newCDPSession(page);
   await cdp.send('Browser.setPermission', { permission: { name: 'geolocation' }, setting: 'denied', origin: base });
@@ -22,7 +24,7 @@ try {
   const canvas = page.getByTestId('pin-map').locator('canvas');
   await canvas.press('ArrowRight');
   await page.getByText('Pin set', { exact: true }).waitFor();
-  assert.equal(await add.isEnabled(), true);
+  await expect(add).toBeEnabled();
   await canvas.press('ArrowRight');
   await page.waitForTimeout(400);
   if (process.env.SCREENSHOT_DIR) {

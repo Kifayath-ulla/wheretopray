@@ -150,5 +150,5 @@ export default function PlaceMap({ places, center, zoom = 11, me, meAcc, radiusK
     apply();
   }, [selected]);
 
-  return <div ref={el} className="h-full w-full" />;
+  return <div ref={el} className="h-full w-full" aria-label={`${places.length} prayer places on map`} />;
 }

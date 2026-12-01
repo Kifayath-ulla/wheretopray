@@ -21,7 +21,7 @@ export function Header() {
         </Link>
         <nav className="hidden items-center gap-1 text-sm md:flex" aria-label="Main">
           {TABS.map((t) => (
-            <Link key={t.href} href={t.href} aria-current={t.match(path) ? "page" : undefined}
+            <Link key={t.href} href={t.href} prefetch={false} aria-current={t.match(path) ? "page" : undefined}
               className={`rounded-full px-3.5 py-1.5 font-medium ${t.match(path) ? "bg-surface-2 text-ink" : "text-ink-2 hover:text-ink"}`}>{t.label}</Link>
           ))}
         </nav>
@@ -40,7 +40,7 @@ export function TabBar() {
           const on = match(path);
           return (
             <li key={href}>
-              <Link href={href} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium ${on ? "text-accent-text" : "text-ink-3"}`}>
+              <Link href={href} prefetch={false} aria-current={on ? "page" : undefined} className={`flex h-14 flex-col items-center justify-center gap-0.5 text-[10.5px] font-medium ${on ? "text-accent-text" : "text-ink-3"}`}>
                 <Icon className="h-6 w-6" />{label}
               </Link>
             </li>

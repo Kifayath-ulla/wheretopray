@@ -69,7 +69,7 @@ async function checkFragmentWithoutNativeReveal(page) {
 
 try {
   const desktop = await sandbox({ viewport: { width: 1440, height: 900 } });
-  const desktopPage = shots ? await explore(desktop, 'Near me') : null;
+  const desktopPage = shots ? await explore(desktop, 'Use my location') : null;
   if (desktopPage) await screenshot(desktopPage, 'desktop-explore');
 
   const mobile = await sandbox({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
