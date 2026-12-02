@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-test("Workers static assets inherit the built Next.js global headers", async () => {
+test("Workers static assets inherit Next.js global headers and hashed asset caching", async () => {
   const cwd = await mkdtemp(path.join(tmpdir(), "wheretopray-worker-headers-"));
   try {
     await Promise.all(["public", ".next", ".open-next/assets"].map((dir) => mkdir(path.join(cwd, dir), { recursive: true })));
@@ -19,7 +19,15 @@ test("Workers static assets inherit the built Next.js global headers", async () 
       ],
     }));
     execFileSync(process.execPath, [path.join(import.meta.dirname, "generate-worker-headers.mjs")], { cwd });
-    const expected = "/*\n  Content-Security-Policy: connect-src 'self' https://supabase.example.test\n  X-Content-Type-Options: nosniff\n";
+    const expected = [
+      "/*",
+      "  Content-Security-Policy: connect-src 'self' https://supabase.example.test",
+      "  X-Content-Type-Options: nosniff",
+      "",
+      "/_next/static/*",
+      "  Cache-Control: public, max-age=31536000, immutable",
+      "",
+    ].join("\n");
     for (const file of ["public/_headers", ".open-next/assets/_headers"]) {
       assert.equal(await readFile(path.join(cwd, file), "utf8"), expected);
     }
