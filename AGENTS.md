@@ -7,7 +7,7 @@ Goal: a website listing every place where Muslims can pray: mosques (masjid), da
 - Supabase Postgres + PostGIS (free tier) for data and "near me" queries
 - MapLibre GL + OSM tiles for the map
 - Aladhan API for calculated prayer times
-- Deploy on Vercel
+- Deploy on Cloudflare Workers (Free plan only)
 
 ## Data sources (use in this order)
 1. OpenStreetMap via Overpass API (amenity=place_of_worship + religion=muslim; dargahs: historic=tomb/tomb=dargah or name contains dargah/dargah/ziyarat). License ODbL: show "© OpenStreetMap contributors".

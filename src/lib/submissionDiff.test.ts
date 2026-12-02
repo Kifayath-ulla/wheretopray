@@ -3,7 +3,11 @@ import { test } from "node:test";
 import { submissionDiff, submissionPoint, type QueueSubmission } from "./submissionDiff";
 import type { Place } from "./types";
 
-const place = { id: "p", name: "Current Masjid", type: "mosque", lat: 12.97, lng: 77.59, iqama_times: { dhuhr: "12:30", fajr: "05:30" }, jumuah_time: "13:30", women_section: true, status: "verified" } as Place;
+const place: Place = {
+  id: "p", slug: "current-masjid", name: "Current Masjid", type: "mosque", lat: 12.97, lng: 77.59,
+  city: "Bengaluru", state: "Karnataka", country: "IN", source: "osm", source_id: "p", last_verified: "2026-01-01T00:00:00Z",
+  iqama_times: { dhuhr: "12:30", fajr: "05:30" }, jumuah_time: "13:30", women_section: true, status: "verified",
+};
 const submission = (payload: Record<string, unknown>, current_place: Place | null = place): QueueSubmission => ({ id: "s", kind: "fix", place_id: "p", payload, status: "pending", created_at: "2026-01-01T00:00:00Z", current_place });
 
 test("diff shows only submitted changes, resolves Zuhr aliases, and preserves omitted timings", () => {

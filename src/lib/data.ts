@@ -7,6 +7,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import bundledPlaces from "../../data/places.json";
 import { PLACE_TYPES, type Place, type PlaceType } from "./types";
 import { distanceKm } from "./geo";
 import { isAdmin } from "./admin";
@@ -40,6 +41,7 @@ export interface PlaceRepository {
 }
 
 export class RateLimitError extends Error { constructor() { super("rate_limited"); } }
+export class SubmissionStorageUnavailableError extends Error {}
 export interface CityCount { state: string; city: string; n: number }
 type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city" | "lat" | "lng">;
 export const citySlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -54,6 +56,7 @@ export const PLACES_TTL = 60;
 
 const DATA = path.join(process.cwd(), "data");
 const QUEUE = path.join(DATA, "queue", "submissions.json");
+const onWorkers = process.env.WHERETOPRAY_WORKERS === "1";
 const DAILY_PRAYERS = ["fajr", "zuhr", "asr", "maghrib", "isha"] as const;
 
 function mergeSubmittedJamaat(payload: Submission["payload"], existing?: Place["iqama_times"]): Place["iqama_times"] {
@@ -75,7 +78,11 @@ class JsonRepository implements PlaceRepository {
   private queueMutation: Promise<unknown> = Promise.resolve();
   /** Imported places plus approved community submissions (new places added, fixes applied). */
   private async all(): Promise<Place[]> {
-    if (!this.base) this.base = JSON.parse(await fs.readFile(path.join(DATA, "places.json"), "utf8")) as Place[];
+    if (!this.base) {
+      this.base = onWorkers
+        ? bundledPlaces as unknown as Place[]
+        : JSON.parse(await fs.readFile(path.join(DATA, "places.json"), "utf8")) as Place[];
+    }
     const approved = (await this.readQueue()).filter((s) => s.status === "approved");
     const places = this.base.map((p) => ({ ...p }));
     const byId = new Map(places.map((p) => [p.id, p]));
@@ -159,6 +166,7 @@ class JsonRepository implements PlaceRepository {
   async adminDelete(): Promise<boolean | "unauthorized"> { return false; }
   async adminSetAccess(): Promise<Place | null | "unauthorized"> { return null; }
   private async readQueue(): Promise<Submission[]> {
+    if (onWorkers) return [];
     try { return JSON.parse(await fs.readFile(QUEUE, "utf8")); } catch { return []; }
   }
   private async writeQueue(q: Submission[]) {
@@ -171,6 +179,7 @@ class JsonRepository implements PlaceRepository {
     return result;
   }
   async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, _ipHash?: string, submissionId = randomUUID()) {
+    if (onWorkers) throw new SubmissionStorageUnavailableError();
     return this.mutateQueue(async () => {
       const q = await this.readQueue();
       const existing = q.find((item) => item.id === submissionId);

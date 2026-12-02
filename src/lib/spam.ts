@@ -2,7 +2,8 @@ import { createHash } from "node:crypto";
 
 /** Client IP as set by the hosting edge. X-Forwarded-For is only a last resort because clients can prepend to it. */
 export function clientIp(req: Request) {
-  return (req.headers.get("x-nf-client-connection-ip") || req.headers.get("x-real-ip") || "").trim()
+  if (process.env.WHERETOPRAY_WORKERS === "1") return req.headers.get("cf-connecting-ip")?.trim() || "unknown";
+  return (req.headers.get("x-real-ip") || "").trim()
     || (req.headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean).pop() || "unknown";
 }
 
