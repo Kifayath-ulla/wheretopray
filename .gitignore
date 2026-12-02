@@ -38,6 +38,7 @@ yarn-error.log*
 /.wrangler/
 .dev.vars*
 /worker-configuration.d.ts
+/public/_headers
 
 # typescript
 *.tsbuildinfo
