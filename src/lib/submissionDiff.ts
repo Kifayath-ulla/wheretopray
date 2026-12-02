@@ -1,8 +1,7 @@
-import type { Submission } from "./data";
+import type { QueueSubmission } from "./data";
 import type { Place } from "./types";
 import { jamaatPrefill, parseClock } from "./jamaatPick";
 
-export type QueueSubmission = Submission & { current_place: Place | null };
 const fields: Record<string, string> = {
   name: "Name", type: "Type", address: "Street / landmark", area: "Area", city: "City", state: "State", country: "Country",
   lat: "Latitude", lng: "Longitude", jumuah_time: "Jumu'ah", women_section: "Women's section", wudu: "Wudu", parking: "Parking",

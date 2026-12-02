@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { submissionDiff, submissionPoint, type QueueSubmission } from "./submissionDiff";
+import type { QueueSubmission } from "./data";
+import { submissionDiff, submissionPoint } from "./submissionDiff";
 import type { Place } from "./types";
 
 const place: Place = {

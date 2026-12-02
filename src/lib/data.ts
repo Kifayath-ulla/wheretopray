@@ -21,6 +21,8 @@ export interface Submission {
   created_at: string;
 }
 
+export type QueueSubmission = Submission & { current_place: Place | null };
+
 export interface PlaceRepository {
   listPlaces(city?: string): Promise<Place[]>;
   searchPlaceNames(query: string, limit: number, state?: string): Promise<PlaceNameMatch[]>;
@@ -28,7 +30,7 @@ export interface PlaceRepository {
   near(lat: number, lng: number, radiusKm: number): Promise<(Place & { distance_km: number })[]>;
   addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash?: string, submissionId?: string): Promise<Submission>;
   /** Returns null when the admin token is not valid. */
-  listSubmissions(token: string): Promise<Submission[] | null>;
+  listSubmissions(token: string): Promise<QueueSubmission[] | null>;
   /** Returns "unauthorized" when the admin token is not valid. */
   setSubmissionStatus(token: string, id: string, status: Submission["status"]): Promise<Submission | null | "unauthorized">;
   cities(): Promise<CityCount[]>;
@@ -192,7 +194,11 @@ class JsonRepository implements PlaceRepository {
   }
   async listSubmissions(token: string) {
     if (!isAdmin(token)) return null;
-    return (await this.readQueue()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const queue = await this.readQueue();
+    const places = queue.some((s) => s.place_id) ? await this.all() : [];
+    const byId = new Map(places.map((p) => [p.id, p]));
+    return queue.sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((s) => ({ ...s, current_place: s.place_id ? byId.get(s.place_id) ?? null : null }));
   }
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!isAdmin(token)) return "unauthorized" as const;
@@ -350,8 +356,8 @@ export class SupabaseRepository implements PlaceRepository {
   }
   async listSubmissions(token: string) {
     if (!token) return null;
-    const res = await this.rpc("admin_list_submissions", { p_token: token });
-    return "unauthorized" in res ? null : (res.data as Submission[]);
+    const res = await this.rpc("admin_list_submissions_with_places", { p_token: token });
+    return "unauthorized" in res ? null : (res.data as QueueSubmission[]);
   }
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!token) return "unauthorized" as const;

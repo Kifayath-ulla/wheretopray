@@ -1,7 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import type { Submission } from "@/lib/data";
-import { submissionDiff, submissionPoint, type QueueSubmission } from "@/lib/submissionDiff";
+import type { QueueSubmission, Submission } from "@/lib/data";
+import { submissionDiff, submissionPoint } from "@/lib/submissionDiff";
 import PlaceSpot from "./PlaceSpotLazy";
 
 function QueueCard({ item: s, busy, act, viewPhoto }: { item: QueueSubmission; busy: boolean; act: (id: string, status: Submission["status"]) => void; viewPhoto: (path: string) => void }) {
