@@ -7,6 +7,7 @@
 import { promises as fs } from "node:fs";
 import path from "node:path";
 import { randomUUID } from "node:crypto";
+import bundledPlaces from "../../data/places.json";
 import { PLACE_TYPES, type Place, type PlaceType } from "./types";
 import { distanceKm } from "./geo";
 import { isAdmin } from "./admin";
@@ -20,6 +21,8 @@ export interface Submission {
   created_at: string;
 }
 
+export type QueueSubmission = Submission & { current_place: Place | null };
+
 export interface PlaceRepository {
   listPlaces(city?: string): Promise<Place[]>;
   searchPlaceNames(query: string, limit: number, state?: string): Promise<PlaceNameMatch[]>;
@@ -27,7 +30,7 @@ export interface PlaceRepository {
   near(lat: number, lng: number, radiusKm: number): Promise<(Place & { distance_km: number })[]>;
   addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, ipHash?: string, submissionId?: string): Promise<Submission>;
   /** Returns null when the admin token is not valid. */
-  listSubmissions(token: string): Promise<Submission[] | null>;
+  listSubmissions(token: string): Promise<QueueSubmission[] | null>;
   /** Returns "unauthorized" when the admin token is not valid. */
   setSubmissionStatus(token: string, id: string, status: Submission["status"]): Promise<Submission | null | "unauthorized">;
   cities(): Promise<CityCount[]>;
@@ -40,6 +43,7 @@ export interface PlaceRepository {
 }
 
 export class RateLimitError extends Error { constructor() { super("rate_limited"); } }
+export class SubmissionStorageUnavailableError extends Error {}
 export interface CityCount { state: string; city: string; n: number }
 type PlaceNameMatch = Pick<Place, "slug" | "name" | "name_local" | "city" | "lat" | "lng">;
 export const citySlug = (c: string) => c.toLowerCase().normalize("NFKD").replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "");
@@ -54,6 +58,7 @@ export const PLACES_TTL = 60;
 
 const DATA = path.join(process.cwd(), "data");
 const QUEUE = path.join(DATA, "queue", "submissions.json");
+const onWorkers = process.env.WHERETOPRAY_WORKERS === "1";
 const DAILY_PRAYERS = ["fajr", "zuhr", "asr", "maghrib", "isha"] as const;
 
 function mergeSubmittedJamaat(payload: Submission["payload"], existing?: Place["iqama_times"]): Place["iqama_times"] {
@@ -75,7 +80,11 @@ class JsonRepository implements PlaceRepository {
   private queueMutation: Promise<unknown> = Promise.resolve();
   /** Imported places plus approved community submissions (new places added, fixes applied). */
   private async all(): Promise<Place[]> {
-    if (!this.base) this.base = JSON.parse(await fs.readFile(path.join(DATA, "places.json"), "utf8")) as Place[];
+    if (!this.base) {
+      this.base = onWorkers
+        ? bundledPlaces as unknown as Place[]
+        : JSON.parse(await fs.readFile(path.join(DATA, "places.json"), "utf8")) as Place[];
+    }
     const approved = (await this.readQueue()).filter((s) => s.status === "approved");
     const places = this.base.map((p) => ({ ...p }));
     const byId = new Map(places.map((p) => [p.id, p]));
@@ -159,6 +168,7 @@ class JsonRepository implements PlaceRepository {
   async adminDelete(): Promise<boolean | "unauthorized"> { return false; }
   async adminSetAccess(): Promise<Place | null | "unauthorized"> { return null; }
   private async readQueue(): Promise<Submission[]> {
+    if (onWorkers) return [];
     try { return JSON.parse(await fs.readFile(QUEUE, "utf8")); } catch { return []; }
   }
   private async writeQueue(q: Submission[]) {
@@ -171,6 +181,7 @@ class JsonRepository implements PlaceRepository {
     return result;
   }
   async addSubmission(s: Omit<Submission, "id" | "status" | "created_at">, _ipHash?: string, submissionId = randomUUID()) {
+    if (onWorkers) throw new SubmissionStorageUnavailableError();
     return this.mutateQueue(async () => {
       const q = await this.readQueue();
       const existing = q.find((item) => item.id === submissionId);
@@ -183,7 +194,11 @@ class JsonRepository implements PlaceRepository {
   }
   async listSubmissions(token: string) {
     if (!isAdmin(token)) return null;
-    return (await this.readQueue()).sort((a, b) => b.created_at.localeCompare(a.created_at));
+    const queue = await this.readQueue();
+    const places = queue.some((s) => s.place_id) ? await this.all() : [];
+    const byId = new Map(places.map((p) => [p.id, p]));
+    return queue.sort((a, b) => b.created_at.localeCompare(a.created_at))
+      .map((s) => ({ ...s, current_place: s.place_id ? byId.get(s.place_id) ?? null : null }));
   }
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!isAdmin(token)) return "unauthorized" as const;
@@ -341,8 +356,8 @@ export class SupabaseRepository implements PlaceRepository {
   }
   async listSubmissions(token: string) {
     if (!token) return null;
-    const res = await this.rpc("admin_list_submissions", { p_token: token });
-    return "unauthorized" in res ? null : (res.data as Submission[]);
+    const res = await this.rpc("admin_list_submissions_with_places", { p_token: token });
+    return "unauthorized" in res ? null : (res.data as QueueSubmission[]);
   }
   async setSubmissionStatus(token: string, id: string, status: Submission["status"]) {
     if (!token) return "unauthorized" as const;

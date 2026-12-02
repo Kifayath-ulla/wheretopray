@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { withAdmin } from "@/lib/adminGuard";
 import { NextResponse } from "next/server";
-import { repo, RateLimitError } from "@/lib/data";
+import { repo, RateLimitError, SubmissionStorageUnavailableError } from "@/lib/data";
 import { ipHash, validatePayload, verifyTurnstile } from "@/lib/spam";
 
 const MIN_FILL_MS = 3000;
@@ -49,6 +49,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, id: sub.id });
   } catch (e) {
     if (e instanceof RateLimitError) return NextResponse.json({ error: "Too many submissions from your network. Please try again in an hour." }, { status: 429 });
+    if (e instanceof SubmissionStorageUnavailableError) return NextResponse.json({ error: "Submissions are temporarily unavailable." }, { status: 503 });
     throw e;
   }
 }
@@ -57,13 +58,7 @@ async function GET_(req: Request) {
   const token = req.headers.get("x-admin-token") ?? "";
   const list = await repo.listSubmissions(token);
   if (!list) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  // Reuse the authenticated place lookup. No schema or approval RPC changes.
-  const ids = [...new Set(list.flatMap((s) => s.place_id ? [s.place_id] : []))];
-  const records = new Map(await Promise.all(ids.map(async (id) => {
-    const places = await repo.adminSearch(token, id);
-    return [id, places?.find((p) => p.id === id) ?? null] as const;
-  })));
-  return NextResponse.json(list.map((s) => ({ ...s, current_place: s.place_id ? records.get(s.place_id) ?? null : null })), { headers: { "Cache-Control": "no-store" } });
+  return NextResponse.json(list, { headers: { "Cache-Control": "no-store" } });
 }
 
 export const GET = (req: Request) => withAdmin(req, () => GET_(req));

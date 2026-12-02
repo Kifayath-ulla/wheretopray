@@ -1,6 +1,6 @@
 import { NextResponse } from "next/server";
 import { randomUUID } from "node:crypto";
-import { repo, RateLimitError } from "@/lib/data";
+import { repo, RateLimitError, SubmissionStorageUnavailableError } from "@/lib/data";
 import { ipHash, verifyTurnstile } from "@/lib/spam";
 import { MAX_PHOTO, sniffImage, uploadPhoto } from "@/lib/timetable";
 
@@ -53,6 +53,7 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: true, id: sub.id });
   } catch (e) {
     if (e instanceof RateLimitError) return NextResponse.json({ error: "Too many submissions from your network. Please try again in an hour." }, { status: 429 });
+    if (e instanceof SubmissionStorageUnavailableError) return NextResponse.json({ error: "Submissions are temporarily unavailable." }, { status: 503 });
     throw e;
   }
 }

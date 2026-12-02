@@ -24,12 +24,29 @@ No credentials are needed to browse the bundled Bengaluru data. Copy `.env.examp
 | `RATE_LIMIT_SALT` | Optional salt for hashing IPs in the submission rate limit. Defaults to the admin token when set. |
 | `NEXT_PUBLIC_SITE_URL` | Optional base URL for canonical links and the sitemap. Defaults to `https://wheretopray.in`. |
 
+## Cloudflare Workers deployment
+
+Use Node.js 22.12 or newer and a **Workers Free** account. The Worker uses only Workers and static assets, with no paid bindings. Keep the account on Free and do not enable paid add-ons. The default OpenNext configuration does not use a shared incremental cache.
+
+```bash
+npm ci
+npm run preview       # build and run locally on workerd, no account needed
+npm run cf-typegen    # optional: generate local binding types
+npm run deploy        # build and deploy, after confirming the account is on Workers Free
+```
+
+For non-interactive deploys, provide `CLOUDFLARE_API_TOKEN` with Workers Scripts edit permission and `CLOUDFLARE_ACCOUNT_ID` for the Free account. Provide the `NEXT_PUBLIC_*` values at **build time** so Next.js can inline them. Set `ADMIN_TOKEN`, `TURNSTILE_SECRET_KEY` (if enabled), and `RATE_LIMIT_SALT` (if used) as Worker secrets in the dashboard or with `npx wrangler secret put <NAME>`. Don't put these secrets in Next.js `.env*` files for a Cloudflare build; OpenNext can embed those files in the Worker. For local Workers previews use an ignored `.dev.vars` file for runtime secrets.
+
+Configure the existing Supabase project with both public Supabase values and its matching admin token before opening the site to submissions. Apply `0022_moderation_queue_places.sql` before deploying this build with Supabase, so the moderation queue can fetch its linked places in one request. With no database, the Worker serves bundled places but rejects writes rather than acknowledging submissions it cannot keep. The local Node.js fallback still writes to `data/queue/submissions.json`.
+
+To move `wheretopray.in`, first add it to Cloudflare DNS on the Free plan and check that existing MX, TXT and other non-web records were imported. In BigRock's domain settings, replace `dns1.bigrock.in` through `dns4.bigrock.in` with **the two nameservers shown in the Cloudflare zone Overview**. Keep the domain registered at BigRock. If DNSSEC is enabled, remove the old DS record at BigRock before changing nameservers and re-enable DNSSEC after cutover. Once the zone is active and the Worker is tested, replace the old web records (apex A `75.2.60.5` and `www` CNAME) by adding `wheretopray.in` and `www.wheretopray.in` as Worker Custom Domains. Remove any conflicting old web records in Cloudflare DNS; Cloudflare creates the new records and certificates.
+
 ## Routes
 
 - **Find (`/`)**: one search for names, areas, pincodes and landmarks. List first on mobile; list and map together on desktop, sharing filters and results. Map code loads only when the map is shown. Use "Show more" below the list to expand nearby results from 2 to 5 to 10 km.
 - **Qibla (`/qibla`)**: static bearing to the Kaaba from your location or a place. Live compass is opt-in and only offered after a working north-referenced sensor is detected.
 - **Add (`/add`)**: one shared add/fix/timing form. Drop a pin, use GPS, or enter decimal coordinates without a map. Add a name, type, optional daily/Jumu'ah times, facilities and visitor access. `/submit` permanently redirects here. Every suggestion goes through moderation.
-- **Admin queue (`/admin`)**: pending-first cards compare submitted fields to the current record, with expandable map pins and visible load/approve/reject errors. Facilities/type reports and timetable photos still need a manual update in Edit places before approval; no new database RPC is required.
+- **Admin queue (`/admin`)**: pending-first cards compare submitted fields to the current record, with expandable map pins and visible load/approve/reject errors. Facilities/type reports and timetable photos still need a manual update in Edit places before approval.
 - **Directory (`/directory`, `/city/[slug]`)**: browse cities and find places by area.
 - **Place details (`/place/[slug]`)**: directions first, today's community jamaat, calculated start times, known facilities and visitor access, corrections, place-anchored Qibla, map and sharing. Jumu'ah is shown on Fridays only.
 - **Settings (`/settings`)**: calculation and Asr methods saved on your device for all places. Existing saved preferences are preserved.
